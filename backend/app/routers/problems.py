@@ -47,7 +47,7 @@ def _apply_constraints(problem: models.Problem, values: dict) -> None:
 
 
 _PROBLEM_TYPES = ("program", "function")
-_TYPE_FIELDS = ["problem_type", "template_code", "harness_code"]
+_TYPE_FIELDS = ["problem_type", "template_code", "harness_code", "harness_public"]
 
 
 def _apply_problem_type(problem: models.Problem, values: dict) -> None:
@@ -69,6 +69,8 @@ def _apply_problem_type(problem: models.Problem, values: dict) -> None:
     problem.problem_type = ptype
     problem.template_code = template
     problem.harness_code = harness
+    if values.get("harness_public") is not None:
+        problem.harness_public = bool(values["harness_public"])
 
 
 _CONSTRAINT_FIELDS = [p + k for k, _ in _CONSTRAINT_ITEMS for p in ("max_", "min_")] + ["constraint_mode"]
@@ -123,6 +125,7 @@ def import_problem(
         "problem_type": body.problem_type or "program",
         "template_code": body.template_code,
         "harness_code": body.harness_code,
+        "harness_public": body.harness_public,
     })
     db.add(problem)
     db.flush()

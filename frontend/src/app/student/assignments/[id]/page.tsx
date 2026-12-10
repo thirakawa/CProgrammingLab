@@ -356,6 +356,15 @@ export default function AssignmentPage() {
             </div>
           )}
 
+          {problem.problem_type === 'function' && problem.harness_code && (
+            <div className="mb-3">
+              <p className="text-sm font-medium mb-1">
+                採点用ハーネス（main関数） <span className="text-xs text-gray-400 font-normal">読み取り専用・あなたの関数と結合して採点されます</span>
+              </p>
+              <pre className="text-xs bg-gray-50 border rounded p-3 font-mono whitespace-pre-wrap overflow-x-auto">{problem.harness_code}</pre>
+            </div>
+          )}
+
           {/* コード制約 */}
           {constraintLines(problem).length > 0 && (
             <div className="border border-yellow-200 bg-yellow-50 rounded p-3 text-sm">

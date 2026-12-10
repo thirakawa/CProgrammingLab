@@ -5,14 +5,16 @@ export interface TypeForm {
   problem_type: ProblemType
   template_code: string
   harness_code: string
+  harness_public: boolean
 }
 
-export const emptyTypeForm = (): TypeForm => ({ problem_type: 'program', template_code: '', harness_code: '' })
+export const emptyTypeForm = (): TypeForm => ({ problem_type: 'program', template_code: '', harness_code: '', harness_public: false })
 
 export const typeFormFromProblem = (p: Problem): TypeForm => ({
   problem_type: p.problem_type ?? 'program',
   template_code: p.template_code ?? '',
   harness_code: p.harness_code ?? '',
+  harness_public: p.harness_public ?? false,
 })
 
 export function validateTypeForm(f: TypeForm): string | null {
@@ -27,6 +29,7 @@ export const typeFormToPayload = (f: TypeForm) => ({
   problem_type: f.problem_type,
   template_code: f.template_code.trim() ? f.template_code : null,
   harness_code: f.harness_code.trim() ? f.harness_code : null,
+  harness_public: f.harness_public,
 })
 
 export const PROBLEM_TYPE_LABEL: Record<ProblemType, string> = {

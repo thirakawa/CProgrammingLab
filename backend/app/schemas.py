@@ -135,6 +135,7 @@ class ProblemCreate(BaseModel):
     problem_type: Literal["program", "function"] = "program"
     template_code: Optional[str] = Field(default=None, max_length=MAX_CODE_LEN)
     harness_code: Optional[str] = Field(default=None, max_length=MAX_CODE_LEN)
+    harness_public: bool = False
 
 
 class ProblemUpdate(BaseModel):
@@ -154,6 +155,7 @@ class ProblemUpdate(BaseModel):
     problem_type: Optional[Literal["program", "function"]] = None
     template_code: Optional[str] = Field(default=None, max_length=MAX_CODE_LEN)
     harness_code: Optional[str] = Field(default=None, max_length=MAX_CODE_LEN)
+    harness_public: Optional[bool] = None
 
 
 class ProblemOut(BaseModel):
@@ -176,6 +178,7 @@ class ProblemOut(BaseModel):
     problem_type: str = "program"
     template_code: Optional[str] = None
     harness_code: Optional[str] = None
+    harness_public: bool = False
     test_cases: list[TestCaseOut] = []
     sample_cases: list[SampleCaseOut] = []
 
@@ -199,6 +202,7 @@ class ProblemImportRequest(BaseModel):
     problem_type: Optional[str] = None
     template_code: Optional[str] = Field(default=None, max_length=MAX_CODE_LEN)
     harness_code: Optional[str] = Field(default=None, max_length=MAX_CODE_LEN)
+    harness_public: bool = False
     sample_cases: list[ProblemImportCase] = []
     test_cases: list[ProblemImportCase] = []
 
@@ -224,7 +228,9 @@ class ProblemForStudent(BaseModel):
     min_ifs: Optional[int] = None
     constraint_mode: str = "deduct"
     problem_type: str = "program"
-    template_code: Optional[str] = None     # harness_code は学生に返さない
+    template_code: Optional[str] = None
+    # ハーネスは harness_public が真の問題だけ返す（それ以外は常に None）
+    harness_code: Optional[str] = Field(default=None, validation_alias="public_harness")
     sample_cases: list[SampleCaseOut] = []
 
     model_config = {"from_attributes": True}

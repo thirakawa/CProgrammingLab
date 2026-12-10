@@ -88,6 +88,8 @@ export interface TypeFields {
 export interface Problem extends ConstraintFields, TypeFields {
   /** 採点用ハーネス（教員・TAのみ。学生向けAPIには含まれない） */
   harness_code: string | null
+  /** true のとき、ハーネスを学生にも読み取り専用で表示する */
+  harness_public?: boolean
   id: number
   title: string
   description: string
@@ -107,6 +109,8 @@ export interface Assignment {
     id: number
     title: string
     description: string
+    /** 公開設定の問題だけ入る（それ以外は null） */
+    harness_code?: string | null
     sample_cases: SampleCase[]
   }
   open_at: string
@@ -236,6 +240,7 @@ export async function apiCreateProblem(data: Partial<ConstraintFields> & Partial
   title: string
   description: string
   harness_code?: string | null
+  harness_public?: boolean
 }): Promise<Problem> {
   return req<Problem>('/problems', { method: 'POST', body: JSON.stringify(data) })
 }
@@ -244,6 +249,7 @@ export async function apiUpdateProblem(id: number, data: Partial<ConstraintField
   title?: string
   description?: string
   harness_code?: string | null
+  harness_public?: boolean
 }): Promise<Problem> {
   return req<Problem>(`/problems/${id}`, { method: 'PUT', body: JSON.stringify(data) })
 }

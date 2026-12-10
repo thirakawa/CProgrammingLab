@@ -48,6 +48,13 @@ class Problem(Base):
     template_code = Column(Text, nullable=True)
     # 採点用ハーネス（main を含むテスト用C言語ソース。学生には非公開）
     harness_code = Column(Text, nullable=True)
+    # True のとき、ハーネスを学生にも読み取り専用で表示する（既定は非公開）
+    harness_public = Column(Boolean, nullable=False, default=False, server_default="0")
+
+    @property
+    def public_harness(self) -> str | None:
+        """学生に返すハーネス（関数定義型で公開設定のときだけ）"""
+        return self.harness_code if self.harness_public and self.active_harness else None
 
     @property
     def active_harness(self) -> str | None:

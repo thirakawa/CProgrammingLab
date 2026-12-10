@@ -110,7 +110,7 @@ export default function TaProblemDetailPage() {
 
         {problem.problem_type === 'function' && problem.harness_code && (
           <div>
-            <p className="text-sm font-medium mb-1">採点用ハーネス <span className="text-xs text-gray-400 font-normal">（学生には非公開）</span></p>
+            <p className="text-sm font-medium mb-1">採点用ハーネス <span className="text-xs text-gray-400 font-normal">{problem.harness_public ? '（学生にも公開）' : '（学生には非公開）'}</span></p>
             <pre className="text-xs bg-gray-50 border rounded p-3 font-mono whitespace-pre-wrap">{problem.harness_code}</pre>
           </div>
         )}

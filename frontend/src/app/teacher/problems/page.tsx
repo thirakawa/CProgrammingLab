@@ -16,6 +16,7 @@ function buildExportPayload(p: Problem) {
     problem_type: p.problem_type ?? 'program',
     template_code: p.template_code ?? null,
     harness_code: p.harness_code ?? null,
+    harness_public: p.harness_public ?? false,
     constraints: {
       max_vars: p.max_vars ?? null,
       max_arrays: p.max_arrays ?? null,

@@ -93,7 +93,7 @@ CProgrammingLab/
 - セッションはメモリ上に保持（有効期限12時間）。ログアウト・パスワード変更/リセット・ロール変更・ユーザー削除でサーバー側のセッションも失効させる（`deps.py` の `delete_session` / `delete_user_sessions`）。バックエンド再起動で全員ログアウトされる
 - 学生の提出は課題の所属クラス・公開開始・課題と問題の一致を検証し、解答開始時刻と経過時間は常にサーバー側（`AssignmentStart`）で決める（クライアント申告の `elapsed_seconds` は信用しない）。開始記録なしで提出された場合は開始APIと同条件（解答開始期限）で提出時点を開始時刻として記録する
 - ジャッジのコンテナは `--network none --cap-drop ALL --no-new-privileges --pids-limit --memory-swap` で隔離し、標準出力は256KBまでしか保持しない（無限出力でバックエンドのメモリが枯渇しないため）。ソースコードは10万文字まで
-- 関数定義型：ハーネスは学生に絶対に返さない・実行コンテナに置かない。ハーネスの不具合（コンパイル失敗）時は提出を記録せず HTTP 500 を返す（学生の責任にしない）。ハーネスとのシグネチャ不一致は共通ヘッダがないため未定義動作になり得る（問題文に関数の宣言を明記する）。ハーネスの定数はバイナリに残るため、期待値はテストケース側に置く
+- 関数定義型：ハーネスは既定で学生に返さない（問題ごとの `harness_public` を真にした問題だけ、`ProblemForStudent.harness_code` として読み取り専用で返す）・実行コンテナには置かない。ハーネスの不具合（コンパイル失敗）時は提出を記録せず HTTP 500 を返す（学生の責任にしない）。ハーネスとのシグネチャ不一致は共通ヘッダがないため未定義動作になり得る（問題文に関数の宣言を明記する）。ハーネスの定数はバイナリに残るため、期待値はテストケース側に置く
 - **Claude Codeはgit操作（commit, push, branch作成・切替、mergeなど）を勝手に行わない**。ユーザーから明示的に依頼された場合のみ実行する。git操作はユーザー自身が行う運用のため、指示がない限り `git status` などの確認コマンド以外は実行しないこと
 
 ## 機能要件
@@ -113,7 +113,7 @@ CProgrammingLab/
   - **ファイル添付（ファイルI/O問題）**：テストケース・サンプルケースごとに `.txt` / `.csv` ファイルを複数添付可能（ファイル名は `^[A-Za-z0-9_][A-Za-z0-9_\-.]*\.(txt|csv)$` のみ許可、1ファイル最大256KB・1ケース最大5ファイル）。ジャッジ実行前にソース・実行ファイルと同じディレクトリに配置され、プログラムが `fopen` 等で読み込める。判定は標準出力の比較のみ（従来通り）。添付ファイルなしの問題は標準入出力のみで動作し完全後方互換
   - **問題の種類（`problem_type`）**：`program`（既定。学生が `main` を含むプログラム全体を書く）と `function`（**関数定義型**。学生は指定された関数だけを書き、教員が用意した非公開の `main`＝**ハーネス**が呼び出す）
     - `function` では教員が **ハーネス（`harness_code`、`main` 必須・非公開）** と **初期コード（`template_code`、関数の雛形。学生の初期表示になる）** を登録する。ハーネスは標準入力を読んで関数を呼び、結果を標準出力に出す。期待出力は従来どおりテストケース側（DB）に持つ（ハーネスに答えを書かない）
-    - 学生に返す問題データには `harness_code` を含めない（`ProblemForStudent`）。教員・TAのみ閲覧可。`program` に切り替えてもハーネスは保持されるが採点には使われない（`Problem.active_harness`）
+    - 学生に返す問題データの `harness_code` は、`harness_public`（既定 false）が真のときだけ入る（`Problem.public_harness` → `ProblemForStudent`）。非公開のハーネスは教員・TAのみ閲覧可。`program` に切り替えてもハーネスは保持されるが採点には使われない（`Problem.active_harness`）
     - 教員は問題編集ページの「動作確認」（`POST /problems/{id}/verify`）で模範解答を全テストケースに通し、ハーネス・テストケースの整合を提出前に確認できる
   - **インポート・エクスポート**：問題データを JSON 形式（1問1ファイル、添付ファイルを含む）で入出力可能
 - **課題管理**
@@ -195,7 +195,7 @@ SCORE_TIME  = 30  # 時間点（開始から3分ごとに1点減点、90分で0�
 | テーブル | 主なカラム | 備考 |
 |---|---|---|
 | `users` | id, username, hashed_password, role, is_superadmin | role: teacher / ta / student |
-| `problems` | id, title, description, max_vars, max_arrays, max_pointers, max_loops, max_ifs, min_vars, min_arrays, min_pointers, min_loops, min_ifs, constraint_mode, problem_type, template_code, harness_code | max_*/min_* は NULL = 制約なし。constraint_mode は `deduct`/`reject`（既定 deduct）。problem_type は `program`（既定）/`function`、template_code・harness_code は関数定義型用（NULL可）。カラムは起動時の `_migrate()` で自動追加 |
+| `problems` | id, title, description, max_vars, max_arrays, max_pointers, max_loops, max_ifs, min_vars, min_arrays, min_pointers, min_loops, min_ifs, constraint_mode, problem_type, template_code, harness_code, harness_public | max_*/min_* は NULL = 制約なし。constraint_mode は `deduct`/`reject`（既定 deduct）。problem_type は `program`（既定）/`function`、template_code・harness_code は関数定義型用（NULL可）。カラムは起動時の `_migrate()` で自動追加 |
 | `test_cases` | id, problem_id, input, expected_output, order_index | 非公開 |
 | `test_case_files` | id, test_case_id, filename, content | テストケースの添付ファイル（.txt/.csv） |
 | `sample_cases` | id, problem_id, input, expected_output, order_index | 学生に公開 |
@@ -218,6 +218,7 @@ SCORE_TIME  = 30  # 時間点（開始から3分ごとに1点減点、90分で0�
   "problem_type": "program",
   "template_code": null,
   "harness_code": null,
+  "harness_public": false,
   "constraints": {
     "max_vars": null,
     "max_arrays": null,
@@ -244,4 +245,4 @@ SCORE_TIME  = 30  # 時間点（開始から3分ごとに1点減点、90分で0�
 }
 ```
 
-`files` は省略可（省略時は添付ファイルなし＝標準入出力のみの問題）。`constraints` の `min_*` / `constraint_mode` も省略可（旧形式のファイル＝下限なし・減点モードとして取り込まれる）。`problem_type` / `template_code` / `harness_code` も省略可（省略時は `program`）。`problem_type` が `function` の場合は `harness_code`（`main` を含む）が必須。
+`files` は省略可（省略時は添付ファイルなし＝標準入出力のみの問題）。`constraints` の `min_*` / `constraint_mode` も省略可（旧形式のファイル＝下限なし・減点モードとして取り込まれる）。`problem_type` / `template_code` / `harness_code` / `harness_public` も省略可（省略時は `program`）。`problem_type` が `function` の場合は `harness_code`（`main` を含む）が必須。

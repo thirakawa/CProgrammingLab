@@ -126,6 +126,7 @@ def _migrate():
             "ALTER TABLE problems ADD COLUMN problem_type VARCHAR NOT NULL DEFAULT 'program'",
             "ALTER TABLE problems ADD COLUMN template_code TEXT",
             "ALTER TABLE problems ADD COLUMN harness_code TEXT",
+            "ALTER TABLE problems ADD COLUMN harness_public BOOLEAN NOT NULL DEFAULT 0",
             # 解答時間
             "ALTER TABLE submissions ADD COLUMN started_at DATETIME",
             "ALTER TABLE submissions ADD COLUMN elapsed_seconds INTEGER",

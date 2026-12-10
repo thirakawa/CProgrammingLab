@@ -66,7 +66,7 @@ export default function ProblemTypeEditor({
       {isFunction && (
         <div className="border border-amber-200 bg-amber-50 rounded p-3">
           <label className="block text-sm font-medium mb-1">
-            採点用ハーネス <span className="text-xs text-red-500 font-normal">（学生には非公開・必須）</span>
+            採点用ハーネス <span className="text-xs text-red-500 font-normal">（必須。公開設定でなければ学生には非公開）</span>
           </label>
           <textarea
             value={value.harness_code}
@@ -76,6 +76,17 @@ export default function ProblemTypeEditor({
             className="w-full border rounded px-3 py-2 font-mono text-xs bg-white"
             placeholder={HARNESS_EXAMPLE}
           />
+          <label className="flex items-center gap-2 text-sm mt-2">
+            <input
+              type="checkbox"
+              checked={value.harness_public}
+              onChange={(e) => set({ harness_public: e.target.checked })}
+            />
+            <span>
+              ハーネスを学生にも公開する
+              <span className="text-gray-500 text-xs">（読み取り専用で表示。ハーネス内の定数や処理も学生から見えます）</span>
+            </span>
+          </label>
           <ul className="text-xs text-gray-600 mt-2 list-disc pl-5 space-y-0.5">
             <li>学生のコードとは<strong>別ファイルとしてコンパイルしてリンク</strong>されます。学生に定義させる関数は、ここでプロトタイプ宣言してください。</li>
             <li>テストケースの「入力」は、ハーネスの標準入力に渡されます。結果は標準出力に表示し、期待される出力をテストケースに書いてください（期待値をハーネスに埋め込まないこと）。</li>
