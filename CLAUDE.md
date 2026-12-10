@@ -31,6 +31,9 @@ CProgrammingLab/
 │   │   │   │   ├── history/              # 提出履歴
 │   │   │   │   ├── account/              # パスワード変更
 │   │   │   │   ├── rubric/               # 採点基準ページ
+│   │   │   │   ├── reference/            # C言語リファレンス
+│   │   │   │   ├── library/              # 標準ライブラリ（stdio/stdlib/math/ctype など）
+│   │   │   │   ├── ascii/                # ASCIIコード表
 │   │   │   │   └── layout.tsx
 │   │   │   ├── teacher/        # 教員画面
 │   │   │   │   ├── page.tsx              # ダッシュボード
@@ -41,14 +44,18 @@ CProgrammingLab/
 │   │   │   │   ├── problems/new/         # 問題新規作成
 │   │   │   │   ├── users/                # 教員・TAアカウント管理
 │   │   │   │   └── layout.tsx
+│   │   ├── print/problems/[id]/      # 問題のPDF出力用印刷ページ
 │   │   │   └── ta/             # TA画面（教員より権限の低い補助アカウント）
 │   │   │       ├── page.tsx              # クラス一覧（閲覧のみ）
 │   │   │       ├── classes/[id]/         # 学生一覧（PWリセット）・採点結果閲覧
 │   │   │       ├── problems/             # 問題一覧・詳細（閲覧専用）
 │   │   │       ├── account/              # パスワード変更
 │   │   │       └── layout.tsx
+│   │   ├── components/                   # 共通部品（CodeEditor / MarkdownRenderer / ConstraintEditor / ProblemTypeEditor / ProblemVerifyPanel / DetectedDeclarations など）
 │   │   └── lib/
-│   │       └── api.ts          # API クライアント（全エンドポイント関数）
+│   │       ├── api.ts          # API クライアント（全エンドポイント関数）
+│   │       ├── constraints.ts  # コード制約の表示用ヘルパ
+│   │       └── problemType.ts  # 問題タイプ・ハーネス入力フォームのヘルパ
 │   ├── next.config.ts
 │   └── package.json
 ├── backend/                    # FastAPI (Python)
@@ -110,6 +117,7 @@ CProgrammingLab/
   - **コード制約**：変数・配列・ポインタ・ループ文・if文の**上限（max_*）と下限（min_*）**を問題ごとに指定可能（空欄 = 制約なし。下限0は「下限なし」と同じで保存時にNULLへ正規化。下限＞上限は保存時エラー）
     - **下限不足時の挙動（`constraint_mode`）**：`deduct`（減点・既定）または `reject`（提出拒否）。`reject` は**下限不足にのみ**作用し、上限超過は常に減点
     - 数え方は `code_analyzer.py` に集約（トークン化→宣言パース）。for文内のループ変数・グローバル変数・struct/typedef型の変数・const/static/register付きを数える。関数の仮引数・構造体メンバ・関数プロトタイプ・typedef・extern・`&x`は数えない。`int *a[3]` は配列とポインタの両方、`int **p` はポインタ1個。`int (*p)[3]` や関数ポインタ（括弧つき宣言子）は対象外（一覧には「対象外」として表示）
+  - **PDF出力**：問題管理一覧の「PDF」から印刷用ページ（`/print/problems/[id]`）を開き、問題文・コード制約・サンプルケースをPDF化できる
   - **ファイル添付（ファイルI/O問題）**：テストケース・サンプルケースごとに `.txt` / `.csv` ファイルを複数添付可能（ファイル名は `^[A-Za-z0-9_][A-Za-z0-9_\-.]*\.(txt|csv)$` のみ許可、1ファイル最大256KB・1ケース最大5ファイル）。ジャッジ実行前にソース・実行ファイルと同じディレクトリに配置され、プログラムが `fopen` 等で読み込める。判定は標準出力の比較のみ（従来通り）。添付ファイルなしの問題は標準入出力のみで動作し完全後方互換
   - **問題の種類（`problem_type`）**：`program`（既定。学生が `main` を含むプログラム全体を書く）と `function`（**関数定義型**。学生は指定された関数だけを書き、教員が用意した非公開の `main`＝**ハーネス**が呼び出す）
     - `function` では教員が **ハーネス（`harness_code`、`main` 必須・非公開）** と **初期コード（`template_code`、関数の雛形。学生の初期表示になる）** を登録する。ハーネスは標準入力を読んで関数を呼び、結果を標準出力に出す。期待出力は従来どおりテストケース側（DB）に持つ（ハーネスに答えを書かない）
@@ -148,6 +156,8 @@ CProgrammingLab/
 - 即時採点結果の確認（点数内訳の表示を含む）
 - 提出履歴の閲覧
 - **採点基準ページ**（`/student/rubric`）：採点方式・減点ルールを確認できる
+- **学習用ページ**：C言語リファレンス（`/student/reference`）、標準ライブラリ（`/student/library`。stdio.h / stdlib.h / math.h / ctype.h）、ASCIIコード表（`/student/ascii`）。いずれも静的な読み物で、サイドメニューから開く
+- **関数定義型の課題ページ**：`main` を書かずに指定の関数だけを実装する。問題の `harness_public` が真のときだけ、採点用ハーネスが読み取り専用で表示される
 
 ## 採点の仕組み
 
