@@ -44,6 +44,8 @@ def _apply_constraints(problem: models.Problem, values: dict) -> None:
     for attr, v in merged.items():
         setattr(problem, attr, v)
     problem.constraint_mode = mode
+    rf = values["require_free"] if "require_free" in values else problem.require_free
+    problem.require_free = bool(rf)
 
 
 _PROBLEM_TYPES = ("program", "function")
@@ -73,7 +75,7 @@ def _apply_problem_type(problem: models.Problem, values: dict) -> None:
         problem.harness_public = bool(values["harness_public"])
 
 
-_CONSTRAINT_FIELDS = [p + k for k, _ in _CONSTRAINT_ITEMS for p in ("max_", "min_")] + ["constraint_mode"]
+_CONSTRAINT_FIELDS = [p + k for k, _ in _CONSTRAINT_ITEMS for p in ("max_", "min_")] + ["constraint_mode", "require_free"]
 
 
 @router.get("", response_model=list[schemas.ProblemOut])
@@ -185,8 +187,9 @@ def update_problem(
     # 制約値は明示的に None を渡すと「制限なし」にリセットできる
     # ProblemUpdate のフィールドはすべて Optional なので model_fields_set で判定
     changes = {f: getattr(body, f) for f in _CONSTRAINT_FIELDS if f in body.model_fields_set}
-    if changes.get("constraint_mode", "") is None:
-        del changes["constraint_mode"]
+    for k in ("constraint_mode", "require_free"):
+        if changes.get(k, "") is None:
+            del changes[k]
     _apply_constraints(problem, changes)
     _apply_problem_type(problem, {f: getattr(body, f) for f in _TYPE_FIELDS
                                   if f in body.model_fields_set and (f != "problem_type" or body.problem_type is not None)})

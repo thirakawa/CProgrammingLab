@@ -138,6 +138,49 @@ case("壊れたコードでも例外を出さない", "int main( { int a[ ; for 
 case("空コード", "", (0, 0, 0, 0, 0))
 
 
+# メモリ確保・解放の呼び出し数（確保, 解放）
+MEM_CASES = [
+    ("malloc/freeの対", "int main(){ int *p = malloc(4); free(p); return 0; }", (1, 1)),
+    ("freeなし", "int main(){ int *p = (int *)malloc(sizeof(int) * 3); return 0; }", (1, 0)),
+    ("calloc/realloc", "int main(){ int *p = calloc(3, 4); p = realloc(p, 8); free(p); }", (2, 1)),
+    ("複数回の確保", "int main(){ char *a = malloc(1), *b = malloc(2); free(a); }", (2, 1)),
+    ("宣言の初期化子内も数える", "int *f(void){ int *q = malloc(8); return q; }", (1, 0)),
+    ("コメントと文字列は無視", 'int main(){ /* malloc(1); */ puts("free(p)"); // free(p)\n return 0; }', (0, 0)),
+    ("メンバ名のfreeは数えない", "struct S{int free;}; int main(){ struct S s; s.free = 1; p->free(2); }", (0, 0)),
+    ("呼び出しでない識別子は数えない", "int main(){ int malloc_count = 0; void *f = free; }", (0, 0)),
+]
+
+
+def check_mem():
+    from app.judge import ConstraintSpec, check_constraints
+    failed = 0
+    for name, code, expect in MEM_CASES:
+        a = analyze(code)
+        got = (a.alloc_count, a.free_count)
+        if got != expect:
+            failed += 1
+            print(f"NG  {name}: expected {expect}, got {got}")
+        else:
+            print(f"OK  {name}: {got}")
+    spec = ConstraintSpec(require_free=True)
+    leak = check_constraints("int main(){ int *p = malloc(4); return 0; }", spec)
+    ok = check_constraints("int main(){ int *p = malloc(4); free(p); return 0; }", spec)
+    none = check_constraints("int main(){ return 0; }", spec)
+    off = check_constraints("int main(){ int *p = malloc(4); return 0; }", ConstraintSpec())
+    for name, cond in [
+        ("free必須: freeなしは違反（拒否対象）", leak.violated("free") and "free" in leak.shortages),
+        ("free必須: freeありは違反なし", not ok.violated("free")),
+        ("free必須: 確保なしは違反なし", not none.violated("free")),
+        ("free必須でない問題は違反なし", not off.violated("free") and not ConstraintSpec().has_any),
+    ]:
+        if not cond:
+            failed += 1
+            print(f"NG  {name}")
+        else:
+            print(f"OK  {name}")
+    return failed
+
+
 def main():
     failed = 0
     for name, code, expect in CASES:
@@ -148,7 +191,10 @@ def main():
             print("    ", names(code))
         else:
             print(f"OK  {name}: {got}")
-    print(f"\n{len(CASES) - failed}/{len(CASES)} passed")
+    mem_failed = check_mem()
+    total = len(CASES) + len(MEM_CASES) + 4
+    failed += mem_failed
+    print(f"\n{total - failed}/{total} passed")
     raise SystemExit(1 if failed else 0)
 
 

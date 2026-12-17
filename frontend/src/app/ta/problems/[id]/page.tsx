@@ -127,6 +127,7 @@ export default function TaProblemDetailPage() {
           </div>
           <p className="text-xs text-gray-500 mt-2">
             下限不足時：{problem.constraint_mode === 'reject' ? '提出を拒否' : '減点'}（上限超過は常に減点）
+            ／ free の呼び出し必須：{problem.require_free ? 'あり（malloc/calloc/realloc があるのに free が無いと違反）' : 'なし'}
           </p>
         </div>
       </div>

@@ -76,6 +76,8 @@ export interface ConstraintFields {
   min_ifs: number | null
   /** 下限不足時の挙動: deduct = 減点 / reject = 提出拒否（上限超過は常に減点） */
   constraint_mode: 'deduct' | 'reject'
+  /** true のとき、malloc/calloc/realloc を使うコードに free が無いと違反（−40点。reject なら提出拒否） */
+  require_free?: boolean
 }
 
 /** 問題タイプ: program = main を含む完全なプログラム / function = 関数定義型（採点用ハーネスと結合して採点） */
@@ -168,10 +170,13 @@ export interface DetectedDeclaration {
 }
 
 export interface CodeAnalysisResult {
-  counts: { vars: number; arrays: number; pointers: number; loops: number; ifs: number }
+  counts: { vars: number; arrays: number; pointers: number; loops: number; ifs: number; allocs?: number; frees?: number }
   declarations: DetectedDeclaration[]
   loop_lines: number[]
   if_lines: number[]
+  /** 旧形式の提出には含まれない */
+  alloc_lines?: number[]
+  free_lines?: number[]
 }
 
 export interface SampleRunResponse {

@@ -44,7 +44,7 @@ function ProblemPrintView({ problem }: { problem: Problem }) {
         </section>
       )}
 
-      {constraints.length > 0 && (
+      {(constraints.length > 0 || problem.require_free) && (
         <section className="mb-6">
           <h2 className="text-lg font-semibold border-b pb-1 mb-3">コード制約</h2>
           <ul className="list-disc pl-5 text-sm space-y-1">
@@ -55,6 +55,11 @@ function ProblemPrintView({ problem }: { problem: Problem }) {
               </li>
             ))}
           </ul>
+          {problem.require_free && (
+            <p className="text-xs text-gray-600 mt-2">
+              ※ malloc / calloc / realloc で確保したメモリは、free で解放すること。
+            </p>
+          )}
           {hasMinConstraint(problem) && (
             <p className="text-xs text-gray-600 mt-2">
               {problem.constraint_mode === 'reject'

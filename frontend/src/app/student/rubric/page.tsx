@@ -141,6 +141,13 @@ export default function RubricPage() {
               </td>
               <td className="px-3 py-2 text-right text-red-500 font-semibold">−10点</td>
             </tr>
+            <tr>
+              <td className="px-3 py-2 text-gray-700">
+                <code>malloc</code> / <code>calloc</code> / <code>realloc</code> でメモリを確保したのに、<code>free</code> を1回も呼んでいない
+                <span className="ml-1 text-xs text-gray-400">※問題に指定がある場合のみ</span>
+              </td>
+              <td className="px-3 py-2 text-right text-red-500 font-semibold">−40点</td>
+            </tr>
           </tbody>
         </table>
 

@@ -29,6 +29,7 @@ function buildExportPayload(p: Problem) {
       min_loops: p.min_loops ?? null,
       min_ifs: p.min_ifs ?? null,
       constraint_mode: p.constraint_mode ?? 'deduct',
+      require_free: p.require_free ?? false,
     },
     sample_cases: (p.sample_cases ?? [])
       .sort((a, b) => a.order_index - b.order_index)

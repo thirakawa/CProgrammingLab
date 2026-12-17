@@ -56,6 +56,20 @@ export default function DetectedDeclarations({
               </tr>
             )
           })}
+          {(constraints?.require_free || (counts.allocs ?? 0) > 0) && (
+            <tr className="border-b border-gray-100">
+              <td className="py-1 text-gray-700">メモリ確保 / 解放（malloc・calloc・realloc / free）</td>
+              <td className="py-1 text-right font-mono">{counts.allocs ?? 0} / {counts.frees ?? 0}回</td>
+              {constraints && (
+                <td className="py-1 pl-4 text-gray-500">{constraints.require_free ? '確保したら free が必要' : '制約なし'}</td>
+              )}
+              {constraints && (
+                <td className={`py-1 ${constraints.require_free ? ((counts.allocs ?? 0) > 0 && (counts.frees ?? 0) === 0 ? 'text-red-600 font-medium' : 'text-green-600') : 'text-gray-400'}`}>
+                  {constraints.require_free ? ((counts.allocs ?? 0) > 0 && (counts.frees ?? 0) === 0 ? 'free なし' : 'OK') : '-'}
+                </td>
+              )}
+            </tr>
+          )}
         </tbody>
       </table>
 

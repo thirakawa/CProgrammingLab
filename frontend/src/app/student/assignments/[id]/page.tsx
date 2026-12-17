@@ -39,7 +39,7 @@ function formatElapsed(seconds: number): string {
   return m > 0 ? `${m}分${s}秒` : `${s}秒`
 }
 
-const DEDUCTION_KEYS = ['deduct_warn', 'deduct_var', 'deduct_arr', 'deduct_ptr', 'deduct_loop', 'deduct_if'] as const
+const DEDUCTION_KEYS = ['deduct_warn', 'deduct_var', 'deduct_arr', 'deduct_ptr', 'deduct_loop', 'deduct_if', 'deduct_free'] as const
 
 // 全テストケースAC・減点なし（満点）の提出かどうかを判定する
 function isPerfectSubmission(sub: Submission | null): boolean {
@@ -64,6 +64,8 @@ interface ScoreDetail {
   deduct_ptr: number
   deduct_loop: number
   deduct_if: number
+  /** 旧形式の提出には含まれない */
+  deduct_free?: number
   total: number
   passed: number
   total_cases: number
@@ -75,7 +77,7 @@ interface ScoreDetail {
 function ScoreBreakdown({ detail }: { detail: ScoreDetail }) {
   const subtotal = detail.score_base + detail.score_clear + detail.score_time
   const totalDeduct = detail.deduct_warn + detail.deduct_var + detail.deduct_arr
-    + detail.deduct_ptr + detail.deduct_loop + detail.deduct_if
+    + detail.deduct_ptr + detail.deduct_loop + detail.deduct_if + (detail.deduct_free ?? 0)
   const deductions: { label: string; value: number }[] = [
     { label: 'コンパイル警告',          value: detail.deduct_warn },
     { label: '変数数の制約違反',     value: detail.deduct_var },
@@ -83,6 +85,7 @@ function ScoreBreakdown({ detail }: { detail: ScoreDetail }) {
     { label: 'ポインタ数の制約違反', value: detail.deduct_ptr },
     { label: 'ループ数の制約違反',   value: detail.deduct_loop },
     { label: 'if文数の制約違反',     value: detail.deduct_if },
+    { label: 'メモリを確保したのに free していない', value: detail.deduct_free ?? 0 },
   ].filter(d => d.value > 0)
 
   return (
@@ -366,7 +369,7 @@ export default function AssignmentPage() {
           )}
 
           {/* コード制約 */}
-          {constraintLines(problem).length > 0 && (
+          {(constraintLines(problem).length > 0 || problem.require_free) && (
             <div className="border border-yellow-200 bg-yellow-50 rounded p-3 text-sm">
               <p className="font-medium text-yellow-800 mb-1">コード制約</p>
               <ul className="text-yellow-700 space-y-0.5 text-xs">
@@ -377,10 +380,15 @@ export default function AssignmentPage() {
                   </li>
                 ))}
               </ul>
+              {problem.require_free && (
+                <p className="text-xs text-yellow-700 mt-2">
+                  ※ <code>malloc</code> / <code>calloc</code> / <code>realloc</code> で確保したメモリは、<code>free</code> で解放してください。
+                </p>
+              )}
               {hasMinConstraint(problem) && (
                 <p className="text-xs text-yellow-700 mt-2">
                   {problem.constraint_mode === 'reject'
-                    ? '※ 下限に満たないコードは提出できません（上限を超えた場合は減点されます）。'
+                    ? '※ 下限に満たないコード（free が必要な問題では free が無いコードを含む）は提出できません（上限を超えた場合は減点されます）。'
                     : '※ 範囲を外れると減点されます。'}
                 </p>
               )}

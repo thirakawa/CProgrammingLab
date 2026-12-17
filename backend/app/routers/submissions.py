@@ -12,7 +12,7 @@ from ..judge import ConstraintSpec, HarnessError, run_judge, run_sample
 router = APIRouter(prefix="/api/v1/submissions", tags=["submissions"])
 
 
-_DEDUCTION_KEYS = ("deduct_warn", "deduct_var", "deduct_arr", "deduct_ptr", "deduct_loop", "deduct_if")
+_DEDUCTION_KEYS = ("deduct_warn", "deduct_var", "deduct_arr", "deduct_ptr", "deduct_loop", "deduct_if", "deduct_free")
 
 
 def _is_perfect(submission: models.Submission) -> bool:

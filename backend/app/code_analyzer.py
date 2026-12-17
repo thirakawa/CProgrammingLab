@@ -13,6 +13,8 @@
   - 対象外 : `int (*p)[3]` や関数ポインタ `int (*f)(int)` のような括弧つき宣言子（一覧には出す）。
   - ループ : for / while の出現数（do-while の while も1回）。
   - if : if の出現数（else if の if も1回）。
+  - メモリ確保 : malloc / calloc / realloc の呼び出し、解放 : free の呼び出し（宣言の初期化子内も数える。
+    `p.free` / `p->free` のようなメンバ名は除く）。確保と解放の対応（個数・経路）までは追わない。
 """
 from __future__ import annotations
 
@@ -72,6 +74,16 @@ class CodeAnalysis:
     declarations: list[Declaration] = field(default_factory=list)
     loop_lines: list[int] = field(default_factory=list)
     if_lines: list[int] = field(default_factory=list)
+    alloc_lines: list[int] = field(default_factory=list)   # malloc / calloc / realloc の呼び出し行
+    free_lines: list[int] = field(default_factory=list)    # free の呼び出し行
+
+    @property
+    def alloc_count(self) -> int:
+        return len(self.alloc_lines)
+
+    @property
+    def free_count(self) -> int:
+        return len(self.free_lines)
 
     @property
     def var_count(self) -> int:
@@ -101,10 +113,14 @@ class CodeAnalysis:
                 "pointers": self.pointer_count,
                 "loops": self.loop_count,
                 "ifs": self.if_count,
+                "allocs": self.alloc_count,
+                "frees": self.free_count,
             },
             "declarations": [d.to_dict() for d in self.declarations],
             "loop_lines": self.loop_lines,
             "if_lines": self.if_lines,
+            "alloc_lines": self.alloc_lines,
+            "free_lines": self.free_lines,
         }
 
 
@@ -479,9 +495,29 @@ class _Parser:
         return self.result
 
 
+_ALLOC_FUNCS = {"malloc", "calloc", "realloc"}
+
+
+def _count_memory_calls(tokens: list[Token], result: CodeAnalysis) -> None:
+    """malloc / calloc / realloc / free の呼び出し（直後が "(" の識別子）を数える。
+    宣言の初期化子（int *p = malloc(...)）の中も対象にするため、宣言パースとは別に走査する。"""
+    for i, tk in enumerate(tokens):
+        if tk.kind != "id" or tk.text not in _ALLOC_FUNCS | {"free"}:
+            continue
+        if i + 1 >= len(tokens) or tokens[i + 1].text != "(":
+            continue
+        # メンバ名（s.free / p->free。"->" は "-" ">" の2トークンになる）は除く
+        if i > 0 and tokens[i - 1].text == "." or (i > 1 and tokens[i - 2].text == "-" and tokens[i - 1].text == ">"):
+            continue
+        (result.free_lines if tk.text == "free" else result.alloc_lines).append(tk.line)
+
+
 def analyze(code: str) -> CodeAnalysis:
-    """ソースコードを解析して宣言・ループ・if を返す"""
+    """ソースコードを解析して宣言・ループ・if・メモリ確保/解放の呼び出しを返す"""
+    tokens = tokenize(code)
     try:
-        return _Parser(tokenize(code)).run()
+        result = _Parser(tokens).run()
     except RecursionError:
-        return CodeAnalysis()
+        result = CodeAnalysis()
+    _count_memory_calls(tokens, result)
+    return result

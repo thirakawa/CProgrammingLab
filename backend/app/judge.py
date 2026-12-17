@@ -71,6 +71,7 @@ DEDUCT_ARR  = 20   # 配列数超過
 DEDUCT_PTY  = 20   # ポインタ数超過
 DEDUCT_LOOP = 10   # ループ数超過
 DEDUCT_IF   = 10   # if 文数超過
+DEDUCT_FREE = 40   # メモリを確保しているのに free を呼んでいない
 
 
 def _calc_time_score(elapsed_seconds: int | None) -> float:
@@ -94,7 +95,8 @@ class ConstraintSpec:
     min_pointers: int | None = None
     min_loops: int | None = None
     min_ifs: int | None = None
-    mode: str = "deduct"   # deduct（減点）/ reject（下限不足は提出拒否）
+    mode: str = "deduct"   # deduct（減点）/ reject（下限不足・free 欠落は提出拒否）
+    require_free: bool = False   # True のとき malloc/calloc/realloc があるのに free が無ければ違反
 
     @classmethod
     def from_problem(cls, p) -> "ConstraintSpec":
@@ -105,6 +107,7 @@ class ConstraintSpec:
             min_pointers=p.min_pointers or None, min_loops=p.min_loops or None,
             min_ifs=p.min_ifs or None,
             mode=p.constraint_mode or "deduct",
+            require_free=bool(getattr(p, "require_free", False)),
         )
 
     @property
@@ -112,7 +115,7 @@ class ConstraintSpec:
         return any(v is not None for v in (
             self.max_vars, self.max_arrays, self.max_pointers, self.max_loops, self.max_ifs,
             self.min_vars, self.min_arrays, self.min_pointers, self.min_loops, self.min_ifs,
-        ))
+        )) or self.require_free
 
 
 # (キー, 表示名, 単位, 検出数の取得, 上限属性, 下限属性)
@@ -127,7 +130,7 @@ _ITEMS = [
 
 @dataclass
 class ConstraintViolations:
-    """制約違反の詳細。messages / shortages のキーは var / arr / ptr / loop / if"""
+    """制約違反の詳細。messages / shortages のキーは var / arr / ptr / loop / if / free"""
     messages: dict = field(default_factory=dict)    # 上限超過・下限不足のメッセージ（減点対象）
     shortages: dict = field(default_factory=dict)   # 下限不足のみ（提出拒否の判定対象）
     analysis: CodeAnalysis | None = None
@@ -172,6 +175,13 @@ def check_constraints(code: str, spec: ConstraintSpec) -> ConstraintViolations:
             )
             v.messages[key] = msg
             v.shortages[key] = msg
+    if spec.require_free and analysis.alloc_count > 0 and analysis.free_count == 0:
+        msg = (
+            f"メモリを動的に確保（malloc/calloc/realloc を{analysis.alloc_count}回呼び出し）していますが、"
+            "free でメモリを解放していません"
+        )
+        v.messages["free"] = msg
+        v.shortages["free"] = msg
     return v
 
 
@@ -499,8 +509,9 @@ def run_judge(
         deduct_ptr  = float(DEDUCT_PTY)  if violations.violated("ptr")  else 0.0
         deduct_loop = float(DEDUCT_LOOP) if violations.violated("loop") else 0.0
         deduct_if   = float(DEDUCT_IF)   if violations.violated("if")   else 0.0
+        deduct_free = float(DEDUCT_FREE) if violations.violated("free") else 0.0
 
-        total_deduct = deduct_warn + deduct_var + deduct_arr + deduct_ptr + deduct_loop + deduct_if
+        total_deduct = deduct_warn + deduct_var + deduct_arr + deduct_ptr + deduct_loop + deduct_if + deduct_free
         final_score = max(0.0, score_base + score_clear + score_time - total_deduct)
         final_score = round(final_score, 2)
 
@@ -514,6 +525,7 @@ def run_judge(
             "deduct_ptr":   deduct_ptr,
             "deduct_loop":  deduct_loop,
             "deduct_if":    deduct_if,
+            "deduct_free":  deduct_free,
             "total":        final_score,
             "passed":       passed,
             "total_cases":  total,

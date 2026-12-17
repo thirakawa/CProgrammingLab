@@ -116,6 +116,7 @@ CProgrammingLab/
   - 問題文はMarkdown形式（`remark-math` / `rehype-katex` によりLaTeX数式のインライン `$...$` ／ ブロック `$$...$$` 記法に対応）
   - **コード制約**：変数・配列・ポインタ・ループ文・if文の**上限（max_*）と下限（min_*）**を問題ごとに指定可能（空欄 = 制約なし。下限0は「下限なし」と同じで保存時にNULLへ正規化。下限＞上限は保存時エラー）
     - **下限不足時の挙動（`constraint_mode`）**：`deduct`（減点・既定）または `reject`（提出拒否）。`reject` は**下限不足にのみ**作用し、上限超過は常に減点
+    - **free の呼び出し必須（`require_free`）**：真の問題では、`malloc` / `calloc` / `realloc` を呼んでいるのに `free` の呼び出しが1つも無いコードを違反とする（−40点）。`constraint_mode` に従い、`deduct` なら減点、`reject` なら下限不足と同様に提出拒否（422）。確保が無いコードは違反にならない。呼び出しの有無だけを静的に見る（確保と解放の個数・経路・実行時のリークは判定しない）。確保・解放の呼び出し数は `code_analyzer.py` の `alloc_lines` / `free_lines`（`p.free` / `p->free` のようなメンバ名は除く）
     - 数え方は `code_analyzer.py` に集約（トークン化→宣言パース）。for文内のループ変数・グローバル変数・struct/typedef型の変数・const/static/register付きを数える。関数の仮引数・構造体メンバ・関数プロトタイプ・typedef・extern・`&x`は数えない。`int *a[3]` は配列とポインタの両方、`int **p` はポインタ1個。`int (*p)[3]` や関数ポインタ（括弧つき宣言子）は対象外（一覧には「対象外」として表示）
   - **PDF出力**：問題管理一覧の「PDF」から印刷用ページ（`/print/problems/[id]`）を開き、問題文・コード制約・サンプルケースをPDF化できる
   - **ファイル添付（ファイルI/O問題）**：テストケース・サンプルケースごとに `.txt` / `.csv` ファイルを複数添付可能（ファイル名は `^[A-Za-z0-9_][A-Za-z0-9_\-.]*\.(txt|csv)$` のみ許可、1ファイル最大256KB・1ケース最大5ファイル）。ジャッジ実行前にソース・実行ファイルと同じディレクトリに配置され、プログラムが `fopen` 等で読み込める。判定は標準出力の比較のみ（従来通り）。添付ファイルなしの問題は標準入出力のみで動作し完全後方互換
@@ -182,10 +183,11 @@ SCORE_TIME  = 30  # 時間点（開始から3分ごとに1点減点、90分で0�
 | ポインタ数が制約超過 | −20点 |
 | ループ文（for・while）数が制約超過 | −10点 |
 | if文数が制約超過 | −10点 |
+| `require_free` の問題で、malloc/calloc/realloc があるのに free の呼び出しが無い | −40点 |
 
 「制約超過」は上限超過と下限不足の両方を指す（同一項目は最大1回の減点）。制約のない項目は減点対象外。制約違反があってもテストケースの実行は行われ、正解点は加算される。
 
-**提出拒否（`constraint_mode = reject`）**：下限不足のコードは `POST /submissions` が**HTTP 422**で拒否し、提出記録（`submissions`）を作らない。判定はサーバー側のみで、コンパイル成功後に行う（コンパイルエラーは通常どおりCEとして記録）。エラー文には検出数と不足数を含む。提出回数・時間点・解答開始記録には影響しない（開始記録は拒否時も保持）。サンプル実行は拒否せず警告のみ。
+**提出拒否（`constraint_mode = reject`）**：下限不足（`require_free` の free 欠落を含む）のコードは `POST /submissions` が**HTTP 422**で拒否し、提出記録（`submissions`）を作らない。判定はサーバー側のみで、コンパイル成功後に行う（コンパイルエラーは通常どおりCEとして記録）。エラー文には検出数と不足数を含む。提出回数・時間点・解答開始記録には影響しない（開始記録は拒否時も保持）。サンプル実行は拒否せず警告のみ。
 
 **満点後の再提出ブロック**：全テストケース正解（`status == "accepted"`）かつ上記減点がすべて0（＝合計100点）の提出が既にある場合、`POST /submissions` はサーバー側で403を返し、それ以上の提出を拒否する（`submissions.py` の `_is_perfect()`）。
 
@@ -205,7 +207,7 @@ SCORE_TIME  = 30  # 時間点（開始から3分ごとに1点減点、90分で0�
 | テーブル | 主なカラム | 備考 |
 |---|---|---|
 | `users` | id, username, hashed_password, role, is_superadmin | role: teacher / ta / student |
-| `problems` | id, title, description, max_vars, max_arrays, max_pointers, max_loops, max_ifs, min_vars, min_arrays, min_pointers, min_loops, min_ifs, constraint_mode, problem_type, template_code, harness_code, harness_public | max_*/min_* は NULL = 制約なし。constraint_mode は `deduct`/`reject`（既定 deduct）。problem_type は `program`（既定）/`function`、template_code・harness_code は関数定義型用（NULL可）。カラムは起動時の `_migrate()` で自動追加 |
+| `problems` | id, title, description, max_vars, max_arrays, max_pointers, max_loops, max_ifs, min_vars, min_arrays, min_pointers, min_loops, min_ifs, constraint_mode, require_free, problem_type, template_code, harness_code, harness_public | max_*/min_* は NULL = 制約なし。constraint_mode は `deduct`/`reject`（既定 deduct）。problem_type は `program`（既定）/`function`、template_code・harness_code は関数定義型用（NULL可）。カラムは起動時の `_migrate()` で自動追加 |
 | `test_cases` | id, problem_id, input, expected_output, order_index | 非公開 |
 | `test_case_files` | id, test_case_id, filename, content | テストケースの添付ファイル（.txt/.csv） |
 | `sample_cases` | id, problem_id, input, expected_output, order_index | 学生に公開 |
@@ -240,7 +242,8 @@ SCORE_TIME  = 30  # 時間点（開始から3分ごとに1点減点、90分で0�
     "min_pointers": null,
     "min_loops": null,
     "min_ifs": null,
-    "constraint_mode": "deduct"
+    "constraint_mode": "deduct",
+    "require_free": false
   },
   "sample_cases": [
     {
@@ -255,4 +258,4 @@ SCORE_TIME  = 30  # 時間点（開始から3分ごとに1点減点、90分で0�
 }
 ```
 
-`files` は省略可（省略時は添付ファイルなし＝標準入出力のみの問題）。`constraints` の `min_*` / `constraint_mode` も省略可（旧形式のファイル＝下限なし・減点モードとして取り込まれる）。`problem_type` / `template_code` / `harness_code` / `harness_public` も省略可（省略時は `program`）。`problem_type` が `function` の場合は `harness_code`（`main` を含む）が必須。
+`files` は省略可（省略時は添付ファイルなし＝標準入出力のみの問題）。`constraints` の `min_*` / `constraint_mode` / `require_free` も省略可（旧形式のファイル＝下限なし・減点モードとして取り込まれる）。`problem_type` / `template_code` / `harness_code` / `harness_public` も省略可（省略時は `program`）。`problem_type` が `function` の場合は `harness_code`（`main` を含む）が必須。

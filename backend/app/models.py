@@ -42,6 +42,8 @@ class Problem(Base):
     min_ifs = Column(Integer, nullable=True)
     # 下限不足時の挙動: deduct（減点）/ reject（提出拒否）
     constraint_mode = Column(String, nullable=False, default="deduct", server_default="deduct")
+    # True のとき、malloc/calloc/realloc を使っているのに free が無いコードを違反とする（constraint_mode に従い減点/提出拒否）
+    require_free = Column(Boolean, nullable=False, default=False, server_default="0")
     # 問題タイプ: program（main を含む完全なプログラム）/ function（関数定義型。harness_code と結合して採点）
     problem_type = Column(String, nullable=False, default="program", server_default="program")
     # 学生のエディタの初期コード（関数のひな形・構造体定義など。公開）

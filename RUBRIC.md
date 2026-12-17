@@ -38,4 +38,6 @@ DEDUCT_PTY  = 20
 DEDUCT_LOOP = 10
 # if文の数に対する制約（条件を満たしていなければこの点数が減点）
 DEDUCT_IF   = 10
+# malloc/calloc/realloc を呼んでいるのに free を1回も呼んでいない場合（問題で指定した場合のみ）
+DEDUCT_FREE = 40
 ```

@@ -132,6 +132,7 @@ class ProblemCreate(BaseModel):
     min_loops: Optional[int] = None
     min_ifs: Optional[int] = None
     constraint_mode: Literal["deduct", "reject"] = "deduct"
+    require_free: bool = False
     problem_type: Literal["program", "function"] = "program"
     template_code: Optional[str] = Field(default=None, max_length=MAX_CODE_LEN)
     harness_code: Optional[str] = Field(default=None, max_length=MAX_CODE_LEN)
@@ -152,6 +153,7 @@ class ProblemUpdate(BaseModel):
     min_loops: Optional[int] = None
     min_ifs: Optional[int] = None
     constraint_mode: Optional[Literal["deduct", "reject"]] = None
+    require_free: Optional[bool] = None
     problem_type: Optional[Literal["program", "function"]] = None
     template_code: Optional[str] = Field(default=None, max_length=MAX_CODE_LEN)
     harness_code: Optional[str] = Field(default=None, max_length=MAX_CODE_LEN)
@@ -175,6 +177,7 @@ class ProblemOut(BaseModel):
     min_loops: Optional[int] = None
     min_ifs: Optional[int] = None
     constraint_mode: str = "deduct"
+    require_free: bool = False
     problem_type: str = "program"
     template_code: Optional[str] = None
     harness_code: Optional[str] = None
@@ -227,6 +230,7 @@ class ProblemForStudent(BaseModel):
     min_loops: Optional[int] = None
     min_ifs: Optional[int] = None
     constraint_mode: str = "deduct"
+    require_free: bool = False
     problem_type: str = "program"
     template_code: Optional[str] = None
     # ハーネスは harness_public が真の問題だけ返す（それ以外は常に None）

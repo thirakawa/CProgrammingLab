@@ -35,7 +35,8 @@ export function constraintLines(p: ConstraintFields): { key: ConstraintKey; labe
 }
 
 export function hasMinConstraint(p: ConstraintFields): boolean {
-  return CONSTRAINT_ITEMS.some(it => effectiveMin(p[`min_${it.key}`]) != null)
+  // 下限不足と同様、free の呼び出し必須も「提出拒否」の対象になる
+  return !!p.require_free || CONSTRAINT_ITEMS.some(it => effectiveMin(p[`min_${it.key}`]) != null)
 }
 
 /** 検出数 count が制約を満たしているか */
@@ -55,6 +56,7 @@ export function analysisCount(a: CodeAnalysisResult, key: ConstraintKey): number
 
 export type ConstraintForm = Record<`max_${ConstraintKey}` | `min_${ConstraintKey}`, string> & {
   constraint_mode: 'deduct' | 'reject'
+  require_free: boolean
 }
 
 export function emptyConstraintForm(): ConstraintForm {
@@ -62,6 +64,7 @@ export function emptyConstraintForm(): ConstraintForm {
     max_vars: '', max_arrays: '', max_pointers: '', max_loops: '', max_ifs: '',
     min_vars: '', min_arrays: '', min_pointers: '', min_loops: '', min_ifs: '',
     constraint_mode: 'deduct',
+    require_free: false,
   }
 }
 
@@ -74,6 +77,7 @@ export function constraintFormFromProblem(p: ConstraintFields): ConstraintForm {
     f[`min_${it.key}`] = mn != null ? String(mn) : ''
   }
   f.constraint_mode = p.constraint_mode === 'reject' ? 'reject' : 'deduct'
+  f.require_free = !!p.require_free
   return f
 }
 
@@ -95,7 +99,7 @@ export function validateConstraintForm(f: ConstraintForm): string | null {
 }
 
 export function constraintFormToPayload(f: ConstraintForm): ConstraintFields {
-  const out = { constraint_mode: f.constraint_mode } as ConstraintFields
+  const out = { constraint_mode: f.constraint_mode, require_free: f.require_free } as ConstraintFields
   for (const it of CONSTRAINT_ITEMS) {
     out[`max_${it.key}`] = parseField(f[`max_${it.key}`])
     out[`min_${it.key}`] = effectiveMin(parseField(f[`min_${it.key}`]))
