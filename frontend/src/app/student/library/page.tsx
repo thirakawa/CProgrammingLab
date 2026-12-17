@@ -33,7 +33,7 @@ const SECTIONS: { id: string; name: string; title: string; content: string }[] =
 | \`fgets(s, n, fp)\` | 1行（最大 \`n-1\` 文字）を読み込む | \`fgets(buf, sizeof(buf), stdin);\` |
 | \`sprintf(s, 書式, ...)\` | 画面ではなく文字列 \`s\` に書き込む | \`sprintf(buf, "%d", x);\` |
 | \`sscanf(s, 書式, ...)\` | 文字列 \`s\` から読み込む | \`sscanf("12 34", "%d %d", &a, &b);\` |
-| \`fopen\` / \`fclose\` | ファイルを開く／閉じる | [C言語リファレンス](/student/reference)の「13. ファイル入出力」を参照 |
+| \`fopen\` / \`fclose\` | ファイルを開く／閉じる | [C言語リファレンス](/student/reference)の「14. ファイル入出力」を参照 |
 | \`fprintf\` / \`fscanf\` | ファイルへの出力／ファイルからの読み込み | \`fscanf(fp, "%d", &x);\` |
 
 - \`scanf\` の戻り値は「読み込めた項目の数」。入力の終わり（EOF）では \`EOF\`（-1）を返すので、個数が決まっていない入力は次のように読める
@@ -88,6 +88,8 @@ for (int i = 0; i < n; i++) {
 }
 free(a);                             // 使い終わったら解放する
 \`\`\`
+
+\`calloc\` / \`realloc\` の使い方や注意点（解放忘れ・解放後の使用など）は、[C言語リファレンス](/student/reference)の「12. 動的メモリ確保」を参照。
 
 **qsort の例**（整数配列を昇順に並べ替え）：
 
