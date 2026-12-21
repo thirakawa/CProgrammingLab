@@ -280,6 +280,7 @@ class AssignmentCreate(BaseModel):
     open_at: datetime
     close_at: datetime
     start_deadline: Optional[datetime] = None
+    prerequisite_assignment_id: Optional[int] = None
 
 
 class AssignmentUpdate(BaseModel):
@@ -289,6 +290,7 @@ class AssignmentUpdate(BaseModel):
     open_at: Optional[datetime] = None
     close_at: Optional[datetime] = None
     start_deadline: Optional[datetime] = None
+    prerequisite_assignment_id: Optional[int] = None   # None を明示指定すると前提なしに戻す
 
 
 class AssignmentOut(BaseModel):
@@ -300,10 +302,14 @@ class AssignmentOut(BaseModel):
     open_at: datetime
     close_at: datetime
     start_deadline: Optional[datetime] = None
+    prerequisite_assignment_id: Optional[int] = None
+    prerequisite_title: Optional[str] = None
     created_by: int
     created_at: datetime
     # 学生向け：not_started / in_progress / submitted（教員には None）
     my_status: Optional[str] = None
+    # 学生向け：前提課題が未正解で開始できないとき True
+    locked: bool = False
 
     model_config = {"from_attributes": True}
 

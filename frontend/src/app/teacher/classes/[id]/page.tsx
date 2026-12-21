@@ -94,12 +94,13 @@ export default function ClassDetailPage() {
     openAt: toJSTDatetimeValue(initNow),
     closeAt: toJSTDatetimeValue(initLater),
     startDeadline: '',
+    prereqId: '' as number | '',
   })
   const [assSubmitting, setAssSubmitting] = useState(false)
 
   // 課題編集モーダル
   const [editAssModal, setEditAssModal] = useState<Assignment | null>(null)
-  const [editAssForm, setEditAssForm] = useState({ title: '', openAt: '', closeAt: '', startDeadline: '' })
+  const [editAssForm, setEditAssForm] = useState({ title: '', openAt: '', closeAt: '', startDeadline: '', prereqId: '' as number | '' })
   const [editAssSubmitting, setEditAssSubmitting] = useState(false)
 
   // 採点結果タブ
@@ -268,10 +269,11 @@ export default function ClassDetailPage() {
         open_at: jstToUTC(assForm.openAt),
         close_at: jstToUTC(assForm.closeAt),
         start_deadline: assForm.startDeadline ? jstToUTC(assForm.startDeadline) : null,
+        prerequisite_assignment_id: assForm.prereqId === '' ? null : assForm.prereqId,
       })
       const freshNow = new Date()
       const freshLater = new Date(freshNow.getTime() + 7 * 24 * 60 * 60 * 1000)
-      setAssForm({ title: '', problemId: '', openAt: toJSTDatetimeValue(freshNow), closeAt: toJSTDatetimeValue(freshLater), startDeadline: '' })
+      setAssForm({ title: '', problemId: '', openAt: toJSTDatetimeValue(freshNow), closeAt: toJSTDatetimeValue(freshLater), startDeadline: '', prereqId: '' })
       flash('課題を作成しました')
       loadAssignments()
     } catch (e) {
@@ -288,6 +290,7 @@ export default function ClassDetailPage() {
       openAt: toJSTDatetimeValue(new Date(a.open_at)),
       closeAt: toJSTDatetimeValue(new Date(a.close_at)),
       startDeadline: a.start_deadline ? toJSTDatetimeValue(new Date(a.start_deadline)) : '',
+      prereqId: a.prerequisite_assignment_id ?? '',
     })
   }
 
@@ -304,6 +307,7 @@ export default function ClassDetailPage() {
         open_at: jstToUTC(editAssForm.openAt),
         close_at: jstToUTC(editAssForm.closeAt),
         start_deadline: editAssForm.startDeadline ? jstToUTC(editAssForm.startDeadline) : null,
+        prerequisite_assignment_id: editAssForm.prereqId === '' ? null : editAssForm.prereqId,
       })
       setAssignments(prev => prev.map(a => a.id === updated.id ? updated : a))
       setEditAssModal(null)
@@ -488,6 +492,20 @@ export default function ClassDetailPage() {
             <p className="text-xs text-gray-400 mt-1">
               設定すると、この時刻までに初回アクセス（解答開始）しなかった学生はこの課題に取り組めなくなります。未設定なら制限なし。
             </p>
+          </div>
+          <div>
+            <label className="block text-sm font-medium mb-1">前提課題（任意）</label>
+            <select
+              value={editAssForm.prereqId}
+              onChange={e => setEditAssForm({ ...editAssForm, prereqId: e.target.value ? Number(e.target.value) : '' })}
+              className="w-full border rounded px-3 py-2 text-sm max-w-xs"
+            >
+              <option value="">なし</option>
+              {assignments.filter(x => x.id !== editAssModal.id).map(x => (
+                <option key={x.id} value={x.id}>{x.title}</option>
+              ))}
+            </select>
+            <p className="text-xs text-gray-400 mt-1">設定すると、前提課題で全テストケースに正解した学生だけがこの課題を開始できます（減点があっても可）。前提課題を正解しないまま締め切られた場合、この課題は開始できないままです。</p>
           </div>
           <div className="flex gap-2 justify-end pt-2">
             <button type="button" onClick={() => setEditAssModal(null)} className="border rounded px-4 py-2 text-sm hover:bg-gray-50">
@@ -755,6 +773,9 @@ export default function ClassDetailPage() {
                           {a.start_deadline && (
                             <div className="text-xs text-orange-500 mt-0.5">開始期限: {formatJST(a.start_deadline)}</div>
                           )}
+                          {a.prerequisite_title && (
+                            <div className="text-xs text-purple-600 mt-0.5">前提課題: {a.prerequisite_title}</div>
+                          )}
                         </td>
                         <td className="px-3 py-2 text-gray-600">{formatJST(a.open_at)}</td>
                         <td className="px-3 py-2 text-gray-600">{formatJST(a.close_at)}</td>
@@ -837,6 +858,20 @@ export default function ClassDetailPage() {
                 <p className="text-xs text-gray-400 mt-1">
                   設定すると、この時刻までに初回アクセス（解答開始）しなかった学生はこの課題に取り組めなくなります。未設定なら制限なし。
                 </p>
+              </div>
+              <div className="max-w-md">
+                <label className="block text-sm font-medium mb-1">前提課題（任意）</label>
+                <select
+                  value={assForm.prereqId}
+                  onChange={e => setAssForm({ ...assForm, prereqId: e.target.value ? Number(e.target.value) : '' })}
+                  className="w-full border rounded px-3 py-2"
+                >
+                  <option value="">なし</option>
+                  {assignments.map(x => (
+                    <option key={x.id} value={x.id}>{x.title}</option>
+                  ))}
+                </select>
+                <p className="text-xs text-gray-400 mt-1">設定すると、前提課題で全テストケースに正解した学生だけがこの課題を開始できます（減点があっても可）。前提課題を正解しないまま締め切られた場合、この課題は開始できないままです。</p>
               </div>
               <button
                 type="submit"

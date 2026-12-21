@@ -78,18 +78,29 @@ export default function StudentDashboard() {
                   締切：{formatJST(a.close_at)}
                   {isExpired && <span className="ml-1 text-red-400">（締切済）</span>}
                 </p>
+                {a.locked && (
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    🔒 「{a.prerequisite_title ?? '前提課題'}」で全テストケースに正解すると開始できます
+                  </p>
+                )}
                 {a.start_deadline && a.my_status === 'not_started' && (
                   <p className="text-xs text-orange-500 mt-0.5">
                     解答開始期限：{formatJST(a.start_deadline)}
                   </p>
                 )}
               </div>
-              <Link
-                href={`/student/assignments/${a.id}`}
-                className={`rounded px-4 py-2 text-sm font-medium ${btn.cls}`}
-              >
-                {btn.label}
-              </Link>
+              {a.locked ? (
+                <span className="rounded px-4 py-2 text-sm font-medium bg-gray-100 text-gray-400 cursor-not-allowed">
+                  🔒 未解放
+                </span>
+              ) : (
+                <Link
+                  href={`/student/assignments/${a.id}`}
+                  className={`rounded px-4 py-2 text-sm font-medium ${btn.cls}`}
+                >
+                  {btn.label}
+                </Link>
+              )}
             </div>
           )
         })}

@@ -140,13 +140,20 @@ class Assignment(Base):
     open_at = Column(DateTime, nullable=False)
     close_at = Column(DateTime, nullable=False)
     start_deadline = Column(DateTime, nullable=True)  # この時刻までに開始しないとアクセス不可（NULL = 制限なし）
+    # 前提課題: この課題で全テストケース正解（status == accepted）の提出がある学生だけが開始できる（NULL = 前提なし）
+    prerequisite_assignment_id = Column(Integer, ForeignKey("assignments.id"), nullable=True)
     created_by = Column(Integer, ForeignKey("users.id"), nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     problem = relationship("Problem", back_populates="assignments")
     class_ = relationship("Class", foreign_keys=[class_id])
+    prerequisite = relationship("Assignment", remote_side=[id], foreign_keys=[prerequisite_assignment_id])
     creator = relationship("User", back_populates="assignments")
     submissions = relationship("Submission", back_populates="assignment")
+
+    @property
+    def prerequisite_title(self) -> str | None:
+        return self.prerequisite.title if self.prerequisite else None
 
     @property
     def problem_title(self) -> str | None:

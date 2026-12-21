@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..deps import get_current_user
-from .assignments import ensure_student_can_access
+from .assignments import ensure_student_can_access, is_unlocked
 from .. import models, schemas
 from ..judge import ConstraintSpec, HarnessError, run_judge, run_sample
 
@@ -43,11 +43,13 @@ def run_sample_cases(
     if current_user.role == "student":
         # 自分のクラスに公開済みの課題として出題されている問題のみ（未公開問題のサンプル閲覧を防ぐ）
         member = db.query(models.ClassMember).filter(models.ClassMember.user_id == current_user.id).first()
-        assigned = member is not None and db.query(models.Assignment).filter(
+        # 前提課題が未正解の課題しかない場合も実行させない
+        candidates = [] if member is None else db.query(models.Assignment).filter(
             models.Assignment.class_id == member.class_id,
             models.Assignment.problem_id == problem.id,
             models.Assignment.open_at <= datetime.utcnow(),
-        ).first() is not None
+        ).all()
+        assigned = any(is_unlocked(db, current_user, a) for a in candidates)
         if not assigned:
             raise HTTPException(status_code=403, detail="この問題を実行する権限がありません")
 

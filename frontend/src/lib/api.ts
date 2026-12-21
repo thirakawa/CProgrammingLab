@@ -128,9 +128,14 @@ export interface Assignment {
   close_at: string
   /** この時刻までに開始しないとアクセス不可（null = 制限なし） */
   start_deadline?: string | null
+  /** 前提課題（この課題で全テストケース正解すると開始できる。null = 前提なし） */
+  prerequisite_assignment_id?: number | null
+  prerequisite_title?: string | null
   created_by: number
   /** 学生向けステータス: not_started / in_progress / submitted */
   my_status?: string | null
+  /** 学生向け: 前提課題が未正解で開始できないとき true */
+  locked?: boolean
 }
 
 export interface SubmissionResult {
@@ -326,6 +331,7 @@ export async function apiCreateAssignment(data: {
   open_at: string
   close_at: string
   start_deadline?: string | null
+  prerequisite_assignment_id?: number | null
 }): Promise<Assignment> {
   return req<Assignment>('/assignments', { method: 'POST', body: JSON.stringify(data) })
 }
@@ -335,6 +341,7 @@ export async function apiUpdateAssignment(id: number, data: {
   open_at?: string
   close_at?: string
   start_deadline?: string | null
+  prerequisite_assignment_id?: number | null
 }): Promise<Assignment> {
   return req<Assignment>(`/assignments/${id}`, { method: 'PUT', body: JSON.stringify(data) })
 }

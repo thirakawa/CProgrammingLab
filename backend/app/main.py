@@ -111,6 +111,7 @@ def _migrate():
             "ALTER TABLE users ADD COLUMN is_superadmin BOOLEAN NOT NULL DEFAULT 0",
             "ALTER TABLE assignments ADD COLUMN class_id INTEGER REFERENCES classes(id)",
             "ALTER TABLE assignments ADD COLUMN start_deadline DATETIME",
+            "ALTER TABLE assignments ADD COLUMN prerequisite_assignment_id INTEGER REFERENCES assignments(id)",
             # コード制約
             "ALTER TABLE problems ADD COLUMN max_vars INTEGER",
             "ALTER TABLE problems ADD COLUMN max_arrays INTEGER",

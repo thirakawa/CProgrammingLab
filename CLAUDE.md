@@ -130,7 +130,8 @@ CProgrammingLab/
 - **課題管理**
   - 課題の作成（問題・クラス・公開開始日時・締切日時・解答開始期限（任意）を設定）
   - **解答開始期限**：設定すると、この時刻までに初回アクセス（解答開始）しなかった学生はその課題に取り組めなくなる。公開期間（公開開始〜締切）の範囲外を指定した場合はエラー
-  - 課題の編集（タイトル・公開開始日時・締切日時・解答開始期限の変更）
+  - **前提課題（解く順番）**：課題ごとに、同じクラスの課題を1つ前提課題（`prerequisite_assignment_id`）に指定できる。前提課題で全テストケース正解（`status == "accepted"`。減点があってもよい）の提出がある学生だけが、その課題を閲覧・開始・提出・サンプル実行できる（`assignments.py` の `is_unlocked` / `ensure_student_can_access`。サンプル実行は、その問題が出題されている課題のどれかが解放済みなら可）。鎖状につなぐと「課題1→課題2→課題3」の順番になる。前提課題の締切後も救済はしない（正解しないまま締め切られると、次の課題は開始できないまま）。解放状態は保存せず、毎回提出から判定する。保存時に「同じクラス」「自分自身でない」「循環しない」を検証する。前提課題を削除すると、それを前提にしていた課題は前提なしに戻る
+  - 課題の編集（タイトル・公開開始日時・締切日時・解答開始期限・前提課題の変更）
   - 課題一覧に問題名を表示
 - **採点結果**
   - 学生ごとの最新スコア・ステータス・提出回数・解答時間・最終提出日時の一覧表示
@@ -153,6 +154,7 @@ CProgrammingLab/
   - `completed`（提出済み）：コード・採点結果を読み取り専用で表示。締切前かつ満点でなければ「再提出する」ボタン表示
   - `resubmitting`（再提出中）：コードを再編集して提出
 - **解答開始期限**：課題に設定されている場合、期限を過ぎて未開始のままだとその課題にアクセスできず、ブロック画面が表示される（期限前に一度開始していれば締切まで継続可能）
+- **前提課題**：前提課題が設定された課題は、前提課題で全テストケースに正解するまで課題一覧に「🔒 未解放」と表示され、開くことができない
 - **再提出の制限**：全テストケース正解かつ減点項目なし（満点100点）を一度達成すると、それ以降はその課題を再提出できない。不正解や減点がある場合は締切まで何度でも再提出可能
 - **サンプル実行**：提出前にサンプルケースで動作確認できる（採点には影響しない）
 - **解答時間の計測**：「開始する」ボタンを押した時刻（サーバー側で記録）から提出完了までの経過時間を表示・記録。ページをリロードしても時間はリセットされない
@@ -216,7 +218,7 @@ SCORE_TIME  = 30  # 時間点（開始から3分ごとに1点減点、90分で0�
 | `sample_case_files` | id, sample_case_id, filename, content, role | サンプルケースの添付ファイル（.txt/.csv）。role: input / output |
 | `classes` | id, name, description | クラス情報 |
 | `class_members` | class_id, user_id | 複合主キー |
-| `assignments` | id, title, problem_id, class_id, open_at, close_at, start_deadline | 日時はUTC。start_deadline は NULL = 制限なし。idは`sqlite_autoincrement`によりID再利用を禁止（削除済み課題のAssignmentStart/Submissionが別課題に紛れ込む事故を防止） |
+| `assignments` | id, title, problem_id, class_id, open_at, close_at, start_deadline, prerequisite_assignment_id | 日時はUTC。start_deadline は NULL = 制限なし。prerequisite_assignment_id は NULL = 前提なし。idは`sqlite_autoincrement`によりID再利用を禁止（削除済み課題のAssignmentStart/Submissionが別課題に紛れ込む事故を防止） |
 | `assignment_starts` | id, assignment_id, user_id, started_at | 学生の開始時刻（サーバー側記録、UNIQUE制約） |
 | `submissions` | id, user_id, problem_id, assignment_id, code, status, score, started_at, elapsed_seconds, compile_warnings, score_detail | score_detail は JSON 文字列 |
 | `submission_results` | id, submission_id, test_case_id, status, output, time_ms | テストケースごとの結果 |

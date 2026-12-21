@@ -19,8 +19,43 @@ def _validate_start_deadline(open_at: datetime, close_at: datetime, start_deadli
         )
 
 
+def _validate_prerequisite(db: Session, assignment: models.Assignment, prereq_id: int | None) -> None:
+    """前提課題が同じクラスの別の課題で、たどっても自分に戻らない（循環しない）ことを検証する"""
+    if prereq_id is None:
+        return
+    prereq = db.get(models.Assignment, prereq_id)
+    if not prereq:
+        raise HTTPException(status_code=404, detail="前提課題が見つかりません")
+    if assignment.id is not None and prereq.id == assignment.id:
+        raise HTTPException(status_code=400, detail="自分自身を前提課題にはできません")
+    if prereq.class_id != assignment.class_id:
+        raise HTTPException(status_code=400, detail="前提課題には同じクラスの課題を指定してください")
+    seen = set()
+    cur = prereq
+    while cur is not None and cur.id not in seen:
+        if assignment.id is not None and cur.id == assignment.id:
+            raise HTTPException(status_code=400, detail="前提課題の設定が循環しています")
+        seen.add(cur.id)
+        cur = cur.prerequisite
+
+
+def has_accepted(db: Session, user_id: int, assignment_id: int) -> bool:
+    """学生がその課題で全テストケース正解（accepted）の提出を持っているか"""
+    return db.query(models.Submission.id).filter(
+        models.Submission.user_id == user_id,
+        models.Submission.assignment_id == assignment_id,
+        models.Submission.status == "accepted",
+    ).first() is not None
+
+
+def is_unlocked(db: Session, user: models.User, assignment: models.Assignment) -> bool:
+    """前提課題がない、または前提課題を正解済みなら True（前提課題の締切後も救済はしない）"""
+    pid = assignment.prerequisite_assignment_id
+    return pid is None or has_accepted(db, user.id, pid)
+
+
 def ensure_student_can_access(db: Session, user: models.User, assignment: models.Assignment) -> None:
-    """学生が課題にアクセスできる（公開開始済み・自分のクラスの課題）ことを検証する"""
+    """学生が課題にアクセスできる（公開開始済み・自分のクラスの課題・前提課題を正解済み）ことを検証する"""
     if datetime.utcnow() < assignment.open_at:
         raise HTTPException(status_code=403, detail="この課題はまだ開始されていません")
     member = db.query(models.ClassMember).filter(
@@ -28,6 +63,12 @@ def ensure_student_can_access(db: Session, user: models.User, assignment: models
     ).first()
     if not member or member.class_id != assignment.class_id:
         raise HTTPException(status_code=403, detail="この課題にアクセスする権限がありません")
+    if not is_unlocked(db, user, assignment):
+        title = assignment.prerequisite_title or "前提課題"
+        raise HTTPException(
+            status_code=403,
+            detail=f"この課題は、先に「{title}」で全テストケースに正解すると開始できます",
+        )
 
 
 @router.get("", response_model=list[schemas.AssignmentOut])
@@ -77,6 +118,16 @@ def list_assignments(
             models.Submission.assignment_id.in_(assignment_ids),
         ).all()
     }
+    # 前提課題の正解判定用（前提課題は同じクラスの課題。公開前の課題も前提にできるので ID で直接引く）
+    prereq_ids = {a.prerequisite_assignment_id for a in assignments if a.prerequisite_assignment_id}
+    accepted_ids = {
+        r.assignment_id for r in
+        db.query(models.Submission.assignment_id).filter(
+            models.Submission.user_id == current_user.id,
+            models.Submission.assignment_id.in_(prereq_ids),
+            models.Submission.status == "accepted",
+        ).all()
+    } if prereq_ids else set()
 
     result = []
     for a in assignments:
@@ -88,6 +139,7 @@ def list_assignments(
             my_status = "not_started"
         item = schemas.AssignmentOut.model_validate(a)
         item.my_status = my_status
+        item.locked = bool(a.prerequisite_assignment_id) and a.prerequisite_assignment_id not in accepted_ids
         result.append(item)
     return result
 
@@ -112,6 +164,8 @@ def create_assignment(
         start_deadline=body.start_deadline,
         created_by=current_user.id,
     )
+    _validate_prerequisite(db, assignment, body.prerequisite_assignment_id)
+    assignment.prerequisite_assignment_id = body.prerequisite_assignment_id
     db.add(assignment)
     db.commit()
     db.refresh(assignment)
@@ -208,6 +262,14 @@ def update_assignment(
     if "start_deadline" in body.model_fields_set:
         assignment.start_deadline = body.start_deadline
 
+    # 前提課題は None を明示指定すると「前提なし」に戻せる。クラス変更時も同じクラスかを再検証する
+    new_prereq = (
+        body.prerequisite_assignment_id if "prerequisite_assignment_id" in body.model_fields_set
+        else assignment.prerequisite_assignment_id
+    )
+    _validate_prerequisite(db, assignment, new_prereq)
+    assignment.prerequisite_assignment_id = new_prereq
+
     db.commit()
     db.refresh(assignment)
     return assignment
@@ -222,5 +284,9 @@ def delete_assignment(
     assignment = db.get(models.Assignment, assignment_id)
     if not assignment:
         raise HTTPException(status_code=404, detail="課題が見つかりません")
+    # この課題を前提にしていた課題は「前提なし」に戻す
+    db.query(models.Assignment).filter(
+        models.Assignment.prerequisite_assignment_id == assignment_id
+    ).update({"prerequisite_assignment_id": None})
     db.delete(assignment)
     db.commit()
