@@ -1,6 +1,6 @@
 'use client'
 
-import type { CaseFileDraft } from '@/lib/api'
+import type { CaseFileDraft, CaseFileRole } from '@/lib/api'
 
 /**
  * テストケース／サンプルケースに添付する *.txt, *.csv ファイルの編集UI。
@@ -13,7 +13,7 @@ export default function CaseFileEditor({
   files: CaseFileDraft[]
   onChange: (files: CaseFileDraft[]) => void
 }) {
-  const addFile = () => onChange([...files, { filename: '', content: '' }])
+  const addFile = () => onChange([...files, { filename: '', content: '', role: 'input' }])
   const removeFile = (i: number) => onChange(files.filter((_, idx) => idx !== i))
   const updateFile = (i: number, field: keyof CaseFileDraft, value: string) => {
     onChange(files.map((f, idx) => (idx === i ? { ...f, [field]: value } : f)))
@@ -24,7 +24,7 @@ export default function CaseFileEditor({
       <div className="flex items-center justify-between mb-2">
         <p className="text-xs text-gray-500">
           添付ファイル（任意・.txt / .csv）
-          <span className="text-gray-400"> — プログラムと同じディレクトリに配置されます</span>
+          <span className="text-gray-400"> — 「入力」はプログラムと同じディレクトリに配置され、「期待する出力」は実行後に書き出されたファイルと比較されます</span>
         </p>
         <button type="button" onClick={addFile} className="text-blue-600 hover:underline text-xs">
           + ファイル追加
@@ -44,6 +44,15 @@ export default function CaseFileEditor({
                 placeholder="ファイル名（例: data.csv）"
                 className="flex-1 border rounded px-2 py-1 text-xs font-mono"
               />
+              <select
+                value={f.role ?? 'input'}
+                onChange={(e) => updateFile(i, 'role', e.target.value as CaseFileRole)}
+                className="border rounded px-1.5 py-1 text-xs shrink-0"
+                title="入力: 実行前に配置 / 期待する出力: プログラムが書き出すファイルの正解"
+              >
+                <option value="input">入力ファイル</option>
+                <option value="output">期待する出力ファイル</option>
+              </select>
               <button
                 type="button"
                 onClick={() => removeFile(i)}
@@ -56,7 +65,7 @@ export default function CaseFileEditor({
               value={f.content}
               onChange={(e) => updateFile(i, 'content', e.target.value)}
               rows={3}
-              placeholder="ファイルの中身"
+              placeholder={f.role === 'output' ? '期待するファイルの中身（前後の空白・改行は無視して比較）' : 'ファイルの中身'}
               className="w-full border rounded px-2 py-1 text-xs font-mono"
             />
           </div>

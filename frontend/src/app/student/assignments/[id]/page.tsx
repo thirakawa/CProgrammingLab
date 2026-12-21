@@ -11,6 +11,7 @@ import { constraintLines, hasMinConstraint } from '@/lib/constraints'
 import dynamic from 'next/dynamic'
 import MarkdownRenderer from '@/components/MarkdownRenderer'
 import DetectedDeclarations from '@/components/DetectedDeclarations'
+import FileCheckList from '@/components/FileCheckList'
 
 const CodeEditor = dynamic(() => import('@/components/CodeEditor'), { ssr: false })
 
@@ -359,6 +360,19 @@ export default function AssignmentPage() {
             </div>
           )}
 
+          {/* 出力ファイルも判定する問題の案内 */}
+          {(problem.output_mode === 'files' || problem.output_mode === 'both') && (
+            <div className="border border-green-200 bg-green-50 rounded p-3 text-sm mb-3">
+              <p className="font-medium text-green-800 mb-1">ファイルへの出力も判定される問題</p>
+              <p className="text-green-700 text-xs">
+                {problem.output_mode === 'files'
+                  ? '標準出力ではなく、プログラムが書き出したファイルの「ファイル名」と「内容」で採点されます。'
+                  : '標準出力と、プログラムが書き出したファイルの「ファイル名」と「内容」の両方が正しいと正解になります。'}
+                ファイル名は問題文の指定どおりにしてください。内容は前後の空白・改行を除いて比較され、書き出せるのは1ファイル256KBまでです。
+              </p>
+            </div>
+          )}
+
           {problem.problem_type === 'function' && problem.harness_code && (
             <div className="mb-3">
               <p className="text-sm font-medium mb-1">
@@ -410,6 +424,19 @@ export default function AssignmentPage() {
                       <p className="text-xs text-gray-400 mb-1">出力例 {i + 1}</p>
                       <pre className="bg-gray-50 rounded p-2 font-mono text-xs whitespace-pre-wrap">{sc.expected_output}</pre>
                     </div>
+                    {(sc.files ?? []).length > 0 && (
+                      <div className="col-span-2 space-y-2">
+                        {sc.files.map(f => (
+                          <div key={f.id}>
+                            <p className="text-xs text-gray-400 mb-1">
+                              {f.role === 'output' ? '出力ファイル（プログラムが書き出す）' : '入力ファイル（実行時に同じディレクトリへ配置）'}：
+                              <span className="font-mono text-gray-600">{f.filename}</span>
+                            </p>
+                            <pre className="bg-gray-50 rounded p-2 font-mono text-xs whitespace-pre-wrap">{f.content}</pre>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -528,6 +555,7 @@ export default function AssignmentPage() {
                           </pre>
                         </div>
                       </div>
+                      <FileCheckList files={r.files} />
                       <p className="text-xs text-gray-400 mt-1">実行時間: {r.time_ms}ms</p>
                     </div>
                   )

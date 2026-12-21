@@ -1,5 +1,7 @@
 'use client'
 
+import FileCheckList from '@/components/FileCheckList'
+
 import { useState } from 'react'
 import { apiVerifyProblem, type SampleRunResponse } from '@/lib/api'
 
@@ -91,6 +93,7 @@ export default function ProblemVerifyPanel({ problemId, testCaseCount }: { probl
                           <div><p className="text-xs text-gray-400">実際の出力</p><pre className="text-xs bg-gray-50 rounded p-1.5 font-mono whitespace-pre-wrap">{r.actual_output}</pre></div>
                         </div>
                       )}
+                      <FileCheckList files={r.files} />
                     </div>
                   )
                 })}

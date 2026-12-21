@@ -1,6 +1,7 @@
 'use client'
 
-import { HARNESS_EXAMPLE, type TypeForm } from '@/lib/problemType'
+import { HARNESS_EXAMPLE, OUTPUT_MODE_LABEL, type TypeForm } from '@/lib/problemType'
+import type { OutputMode } from '@/lib/api'
 
 /** 問題タイプ（プログラム作成型／関数定義型）・エディタ初期コード・採点用ハーネスの入力欄 */
 export default function ProblemTypeEditor({
@@ -45,6 +46,34 @@ export default function ProblemTypeEditor({
             </span>
           </span>
         </label>
+      </div>
+
+      <div className="border rounded p-3 bg-gray-50">
+        <p className="text-sm font-medium mb-1.5">正誤判定の対象</p>
+        <div className="flex flex-col gap-1 text-sm">
+          {(['stdout', 'files', 'both'] as OutputMode[]).map((m) => (
+            <label key={m} className="flex items-center gap-2">
+              <input
+                type="radio"
+                name="output_mode"
+                checked={value.output_mode === m}
+                onChange={() => set({ output_mode: m })}
+              />
+              <span>{OUTPUT_MODE_LABEL[m]}</span>
+            </label>
+          ))}
+        </div>
+        {value.output_mode !== 'stdout' && (
+          <ul className="text-xs text-gray-600 mt-2 list-disc pl-5 space-y-0.5">
+            <li>
+              テストケース・サンプルケースの「添付ファイル」で、用途を<strong>「期待する出力ファイル」</strong>にしたファイルが、
+              プログラムが書き出すファイルの<strong>ファイル名と内容</strong>の正解になります。
+            </li>
+            <li>出力ファイル名は<strong>問題文（または標準入力）で指定</strong>してください。ファイル名が違う・作られていない場合は不正解です。</li>
+            <li>内容は標準出力と同じく、前後の空白・改行を無視して比較します。書き出せるのは1ファイル256KBまでです。</li>
+            {value.output_mode === 'files' && <li>標準出力は判定に使われません。各ケースの「期待される出力」欄は空欄で構いません。</li>}
+          </ul>
+        )}
       </div>
 
       <div>

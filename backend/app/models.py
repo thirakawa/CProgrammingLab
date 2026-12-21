@@ -52,6 +52,8 @@ class Problem(Base):
     harness_code = Column(Text, nullable=True)
     # True のとき、ハーネスを学生にも読み取り専用で表示する（既定は非公開）
     harness_public = Column(Boolean, nullable=False, default=False, server_default="0")
+    # 正誤判定の対象: stdout（標準出力のみ）/ files（出力ファイルのみ）/ both（両方）
+    output_mode = Column(String, nullable=False, default="stdout", server_default="stdout")
 
     @property
     def public_harness(self) -> str | None:
@@ -91,6 +93,8 @@ class TestCaseFile(Base):
     test_case_id = Column(Integer, ForeignKey("test_cases.id"), nullable=False)
     filename = Column(String, nullable=False)
     content = Column(Text, nullable=False, default="")
+    # input: 実行前に配置する入力ファイル / output: プログラムが書き出すべきファイルの期待内容（実行後に比較）
+    role = Column(String, nullable=False, default="input", server_default="input")
 
     test_case = relationship("TestCase", back_populates="files")
 
@@ -117,6 +121,8 @@ class SampleCaseFile(Base):
     sample_case_id = Column(Integer, ForeignKey("sample_cases.id"), nullable=False)
     filename = Column(String, nullable=False)
     content = Column(Text, nullable=False, default="")
+    # input: 実行前に配置する入力ファイル / output: プログラムが書き出すべきファイルの期待内容（実行後に比較）
+    role = Column(String, nullable=False, default="input", server_default="input")
 
     sample_case = relationship("SampleCase", back_populates="files")
 

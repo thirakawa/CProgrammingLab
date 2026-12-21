@@ -128,6 +128,10 @@ def _migrate():
             "ALTER TABLE problems ADD COLUMN harness_code TEXT",
             "ALTER TABLE problems ADD COLUMN harness_public BOOLEAN NOT NULL DEFAULT 0",
             "ALTER TABLE problems ADD COLUMN require_free BOOLEAN NOT NULL DEFAULT 0",
+            # 出力ファイルの判定
+            "ALTER TABLE problems ADD COLUMN output_mode VARCHAR NOT NULL DEFAULT 'stdout'",
+            "ALTER TABLE test_case_files ADD COLUMN role VARCHAR NOT NULL DEFAULT 'input'",
+            "ALTER TABLE sample_case_files ADD COLUMN role VARCHAR NOT NULL DEFAULT 'input'",
             # 解答時間
             "ALTER TABLE submissions ADD COLUMN started_at DATETIME",
             "ALTER TABLE submissions ADD COLUMN elapsed_seconds INTEGER",

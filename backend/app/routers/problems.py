@@ -49,7 +49,8 @@ def _apply_constraints(problem: models.Problem, values: dict) -> None:
 
 
 _PROBLEM_TYPES = ("program", "function")
-_TYPE_FIELDS = ["problem_type", "template_code", "harness_code", "harness_public"]
+_OUTPUT_MODES = ("stdout", "files", "both")
+_TYPE_FIELDS = ["problem_type", "template_code", "harness_code", "harness_public", "output_mode"]
 
 
 def _apply_problem_type(problem: models.Problem, values: dict) -> None:
@@ -73,6 +74,13 @@ def _apply_problem_type(problem: models.Problem, values: dict) -> None:
     problem.harness_code = harness
     if values.get("harness_public") is not None:
         problem.harness_public = bool(values["harness_public"])
+    mode = values.get("output_mode")
+    if mode is not None:
+        if mode not in _OUTPUT_MODES:
+            raise HTTPException(status_code=400, detail="判定対象は stdout / files / both のいずれかを指定してください")
+        problem.output_mode = mode
+    elif not problem.output_mode:
+        problem.output_mode = "stdout"
 
 
 _CONSTRAINT_FIELDS = [p + k for k, _ in _CONSTRAINT_ITEMS for p in ("max_", "min_")] + ["constraint_mode", "require_free"]
@@ -128,6 +136,7 @@ def import_problem(
         "template_code": body.template_code,
         "harness_code": body.harness_code,
         "harness_public": body.harness_public,
+        "output_mode": body.output_mode or "stdout",
     })
     db.add(problem)
     db.flush()
@@ -141,7 +150,7 @@ def import_problem(
         db.add(sample_case)
         db.flush()
         for f in sc.files:
-            db.add(models.SampleCaseFile(sample_case_id=sample_case.id, filename=f.filename, content=f.content))
+            db.add(models.SampleCaseFile(sample_case_id=sample_case.id, filename=f.filename, content=f.content, role=f.role))
     for i, tc in enumerate(body.test_cases):
         test_case = models.TestCase(
             problem_id=problem.id,
@@ -152,7 +161,7 @@ def import_problem(
         db.add(test_case)
         db.flush()
         for f in tc.files:
-            db.add(models.TestCaseFile(test_case_id=test_case.id, filename=f.filename, content=f.content))
+            db.add(models.TestCaseFile(test_case_id=test_case.id, filename=f.filename, content=f.content, role=f.role))
     db.commit()
     return schemas.ProblemImportResult(title=body.title)
 
@@ -215,6 +224,7 @@ def verify_problem(
         result = run_sample(
             body.code, problem.test_cases,
             spec=ConstraintSpec.from_problem(problem), harness=problem.active_harness,
+            output_mode=problem.output_mode,
         )
     except HarnessError as e:
         return schemas.SampleRunResponse(compile_error="【採点用ハーネスのコンパイルエラー】\n" + e.detail, results=[])
@@ -227,6 +237,7 @@ def verify_problem(
             schemas.SampleCaseRunResult(
                 order_index=r.order_index, input=r.input, expected_output=r.expected_output,
                 actual_output=r.actual_output, status=r.status, time_ms=r.time_ms,
+                files=[schemas.FileCheckOut(filename=c.filename, status=c.status, expected=c.expected, actual=c.actual) for c in r.files],
             )
             for r in result.results
         ],
@@ -268,7 +279,7 @@ def add_test_case(
     db.add(tc)
     db.flush()
     for f in body.files:
-        db.add(models.TestCaseFile(test_case_id=tc.id, filename=f.filename, content=f.content))
+        db.add(models.TestCaseFile(test_case_id=tc.id, filename=f.filename, content=f.content, role=f.role))
     db.commit()
     db.refresh(tc)
     return tc
@@ -313,7 +324,7 @@ def add_sample_case(
     db.add(sc)
     db.flush()
     for f in body.files:
-        db.add(models.SampleCaseFile(sample_case_id=sc.id, filename=f.filename, content=f.content))
+        db.add(models.SampleCaseFile(sample_case_id=sc.id, filename=f.filename, content=f.content, role=f.role))
     db.commit()
     db.refresh(sc)
     return sc

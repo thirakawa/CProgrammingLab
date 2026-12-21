@@ -1,4 +1,4 @@
-import type { Problem, ProblemType } from '@/lib/api'
+import type { OutputMode, Problem, ProblemType } from '@/lib/api'
 
 /** 問題タイプ・初期コード・採点用ハーネスの入力フォーム（問題の作成・編集で共用） */
 export interface TypeForm {
@@ -6,15 +6,17 @@ export interface TypeForm {
   template_code: string
   harness_code: string
   harness_public: boolean
+  output_mode: OutputMode
 }
 
-export const emptyTypeForm = (): TypeForm => ({ problem_type: 'program', template_code: '', harness_code: '', harness_public: false })
+export const emptyTypeForm = (): TypeForm => ({ problem_type: 'program', template_code: '', harness_code: '', harness_public: false, output_mode: 'stdout' })
 
 export const typeFormFromProblem = (p: Problem): TypeForm => ({
   problem_type: p.problem_type ?? 'program',
   template_code: p.template_code ?? '',
   harness_code: p.harness_code ?? '',
   harness_public: p.harness_public ?? false,
+  output_mode: p.output_mode ?? 'stdout',
 })
 
 export function validateTypeForm(f: TypeForm): string | null {
@@ -30,6 +32,7 @@ export const typeFormToPayload = (f: TypeForm) => ({
   template_code: f.template_code.trim() ? f.template_code : null,
   harness_code: f.harness_code.trim() ? f.harness_code : null,
   harness_public: f.harness_public,
+  output_mode: f.output_mode,
 })
 
 export const PROBLEM_TYPE_LABEL: Record<ProblemType, string> = {
@@ -48,3 +51,18 @@ int main(void) {
     return 0;
 }
 `
+
+export const OUTPUT_MODE_LABEL: Record<OutputMode, string> = {
+  stdout: '標準出力のみ',
+  files: '出力ファイルのみ',
+  both: '標準出力と出力ファイルの両方',
+}
+
+/** 出力ファイルの状態を学生向けに説明する */
+export const FILE_STATUS_LABEL: Record<string, string> = {
+  ok: '一致',
+  wrong: '内容が違います',
+  missing: 'ファイルが作成されていません',
+  too_large: 'ファイルが大きすぎます',
+  invalid: '通常のファイルではありません',
+}

@@ -1,5 +1,6 @@
 import json
 import os
+import stat
 import re
 import shutil
 import subprocess
@@ -40,6 +41,15 @@ class JudgeResult:
 
 
 @dataclass
+class FileCheck:
+    """出力ファイル1つの判定結果"""
+    filename: str
+    status: str     # ok / wrong / missing / too_large / invalid
+    expected: str
+    actual: str
+
+
+@dataclass
 class SampleResult:
     order_index: int
     input: str
@@ -47,6 +57,7 @@ class SampleResult:
     actual_output: str
     status: str
     time_ms: int
+    files: list[FileCheck] = field(default_factory=list)
 
 
 @dataclass
@@ -369,6 +380,11 @@ def _build(code: str, harness: str | None, tmpdir: str) -> tuple[bool, str, str]
 
 TLE_SECONDS = 5  # タイムアウト秒数
 
+# 学生のプログラムが書き出せる1ファイルの上限（入力用の添付ファイルの上限と同じ256KB）
+MAX_WRITE_FILE_BYTES = 256 * 1024
+MAX_WRITE_FILE_BLOCKS = MAX_WRITE_FILE_BYTES // 512   # dash の ulimit -f は512バイト単位
+OUTPUT_MODES = ("stdout", "files", "both")
+
 # コンパイル成果物として tmpdir に残しておくファイル（添付ファイルの入れ替え時に消さない）
 _KEEP_FILES = {"main.c", "main"}
 
@@ -389,8 +405,14 @@ def _prepare_case_files(tmpdir: str, files) -> None:
             except OSError:
                 pass
     for f in files or []:
+        if _role(f) != "input":
+            continue   # 期待する出力ファイルは実行前に置かない（学生コードから読めないように）
         with open(os.path.join(tmpdir, f.filename), "w", encoding="utf-8") as fh:
             fh.write(f.content)
+
+
+def _role(f) -> str:
+    return getattr(f, "role", None) or "input"
 
 
 def _run_one(tmpdir: str, input_data: str, files=None) -> tuple[str, str, int]:
@@ -413,7 +435,8 @@ def _run_one(tmpdir: str, input_data: str, files=None) -> tuple[str, str, int]:
                 JUDGE_IMAGE,
                 # コンテナ内の timeout コマンドで TLE_SECONDS 後に強制終了
                 "sh", "-c",
-                f"echo {_shell_quote(input_data)} | timeout {TLE_SECONDS} /sandbox/main",
+                # ulimit -f: 学生のプログラムが書き出す1ファイルの最大サイズ（超過すると SIGXFSZ で停止）
+                f"ulimit -f {MAX_WRITE_FILE_BLOCKS}; echo {_shell_quote(input_data)} | timeout {TLE_SECONDS} /sandbox/main",
             ],
             timeout=TLE_SECONDS + 5,  # Dockerオーバーヘッド分の余裕
             container_name=container_name,
@@ -422,6 +445,10 @@ def _run_one(tmpdir: str, input_data: str, files=None) -> tuple[str, str, int]:
 
         if returncode == 124:   # timeout コマンドの終了コード
             return "time_limit_exceeded", "", elapsed_ms
+        if returncode == 128 + 25:   # SIGXFSZ（ファイルサイズ上限超過）
+            return "runtime_error", (
+                f"書き出したファイルが大きすぎます（1ファイル最大 {MAX_WRITE_FILE_BYTES // 1024}KB）"
+            ), elapsed_ms
         if returncode != 0:
             return "runtime_error", stderr or stdout, elapsed_ms
         return "ok", stdout, elapsed_ms
@@ -435,12 +462,92 @@ def _run_one(tmpdir: str, input_data: str, files=None) -> tuple[str, str, int]:
 # メイン採点
 # ---------------------------------------------------------------------------
 
+def _normalize_text(b: bytes) -> str:
+    return b.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _check_output_files(tmpdir: str, files) -> list[FileCheck]:
+    """プログラムが書き出したファイルを、期待する出力ファイル（role=output）と比較する。
+
+    比較は標準出力と同じく前後の空白・改行を無視する。tmpdir は学生コードが書き込める場所なので、
+    シンボリックリンク・通常ファイル以外・サイズ超過は読まない（ホストのファイルを読ませない）。
+    """
+    checks: list[FileCheck] = []
+    for f in files or []:
+        if _role(f) != "output":
+            continue
+        path = os.path.join(tmpdir, f.filename)
+        try:
+            st = os.lstat(path)
+        except FileNotFoundError:
+            checks.append(FileCheck(f.filename, "missing", f.content, ""))
+            continue
+        except OSError:
+            checks.append(FileCheck(f.filename, "invalid", f.content, ""))
+            continue
+        if not stat.S_ISREG(st.st_mode):
+            checks.append(FileCheck(f.filename, "invalid", f.content, ""))
+            continue
+        if st.st_size > MAX_WRITE_FILE_BYTES:
+            checks.append(FileCheck(f.filename, "too_large", f.content, ""))
+            continue
+        try:
+            fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+            with os.fdopen(fd, "rb") as fh:
+                actual = _normalize_text(fh.read(MAX_WRITE_FILE_BYTES + 1))
+        except OSError:
+            checks.append(FileCheck(f.filename, "invalid", f.content, ""))
+            continue
+        ok = actual.strip() == f.content.replace("\r\n", "\n").strip()
+        checks.append(FileCheck(f.filename, "ok" if ok else "wrong", f.content, actual))
+    return checks
+
+
+_FILE_STATUS_MESSAGES = {
+    "wrong": "内容が期待と一致しません",
+    "missing": "ファイルが作成されていません",
+    "too_large": f"ファイルが大きすぎます（最大 {MAX_WRITE_FILE_BYTES // 1024}KB）",
+    "invalid": "通常のファイルではありません",
+}
+
+
+def _run_case(tmpdir: str, case, output_mode: str) -> tuple[str, str, int, list[FileCheck]]:
+    """1ケース実行して判定する。(status, output, time_ms, ファイル判定) を返す。
+
+    output_mode: stdout=標準出力のみ / files=出力ファイルのみ / both=両方が一致して正解。
+    status は accepted / wrong_answer / runtime_error / time_limit_exceeded。
+    """
+    status_raw, output, elapsed_ms = _run_one(tmpdir, case.input, case.files)
+    if status_raw != "ok":
+        return status_raw, output, elapsed_ms, []
+
+    ok = True
+    if output_mode in ("stdout", "both"):
+        ok = output.strip() == case.expected_output.strip()
+    checks: list[FileCheck] = []
+    if output_mode in ("files", "both"):
+        checks = _check_output_files(tmpdir, case.files)
+        if not checks:
+            ok = False   # 期待ファイルが未登録（教員側の設定漏れ）。誤って満点にしない
+            output += "\n（この問題には期待する出力ファイルが登録されていません。教員に連絡してください）"
+        elif any(c.status != "ok" for c in checks):
+            ok = False
+    return ("accepted" if ok else "wrong_answer"), output, elapsed_ms, checks
+
+
+def _file_feedback(checks: list[FileCheck]) -> str:
+    """非公開テストケースの結果に載せる、ファイルの不一致メッセージ（期待内容は含めない）"""
+    lines = [f"{c.filename}: {_FILE_STATUS_MESSAGES.get(c.status, c.status)}" for c in checks if c.status != "ok"]
+    return "\n".join(lines)
+
+
 def run_judge(
     code: str,
     test_cases: list,
     spec: ConstraintSpec | None = None,
     elapsed_seconds: int | None = None,
     harness: str | None = None,
+    output_mode: str = "stdout",
 ) -> JudgeResult:
     """学生のCコードをDockerコンテナ内でコンパイル・実行して採点する。
 
@@ -479,15 +586,12 @@ def run_judge(
         passed = 0
 
         for tc in test_cases:
-            status_raw, output, elapsed_ms = _run_one(tmpdir, tc.input, tc.files)
-            if status_raw == "ok":
-                if output.strip() == tc.expected_output.strip():
-                    status = "accepted"
-                    passed += 1
-                else:
-                    status = "wrong_answer"
-            else:
-                status = status_raw
+            status, output, elapsed_ms, checks = _run_case(tmpdir, tc, output_mode)
+            if status == "accepted":
+                passed += 1
+            elif checks:
+                # 学生には期待内容を見せず、どのファイルがどう違うかだけを伝える
+                output = (output + "\n" if output else "") + _file_feedback(checks)
 
             test_results.append(TestCaseResult(
                 test_case_id=tc.id,
@@ -568,6 +672,7 @@ def run_sample(
     sample_cases: list,
     spec: ConstraintSpec | None = None,
     harness: str | None = None,
+    output_mode: str = "stdout",
 ) -> SampleRunResult:
     """サンプルケースに対して実行する（採点には影響しない）。制約違反は警告として返す"""
     tmpdir = _make_tmpdir()
@@ -582,11 +687,7 @@ def run_sample(
 
         results: list[SampleResult] = []
         for sc in sample_cases:
-            status_raw, output, elapsed_ms = _run_one(tmpdir, sc.input, sc.files)
-            if status_raw == "ok":
-                status = "accepted" if output.strip() == sc.expected_output.strip() else "wrong_answer"
-            else:
-                status = status_raw
+            status, output, elapsed_ms, checks = _run_case(tmpdir, sc, output_mode)
 
             results.append(SampleResult(
                 order_index=sc.order_index,
@@ -595,6 +696,7 @@ def run_sample(
                 actual_output=output,
                 status=status,
                 time_ms=elapsed_ms,
+                files=checks,
             ))
 
         return SampleRunResult(

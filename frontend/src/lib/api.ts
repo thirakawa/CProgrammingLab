@@ -37,11 +37,16 @@ export interface CaseFile {
   id: number
   filename: string
   content: string
+  /** input = 実行前に配置する入力ファイル / output = プログラムが書き出すべきファイルの期待内容（実行後に比較） */
+  role?: CaseFileRole
 }
+
+export type CaseFileRole = 'input' | 'output'
 
 export interface CaseFileDraft {
   filename: string
   content: string
+  role?: CaseFileRole
 }
 
 export interface TestCase {
@@ -82,7 +87,11 @@ export interface ConstraintFields {
 
 /** 問題タイプ: program = main を含む完全なプログラム / function = 関数定義型（採点用ハーネスと結合して採点） */
 export type ProblemType = 'program' | 'function'
+/** 正誤判定の対象: stdout = 標準出力のみ / files = 出力ファイルのみ / both = 両方 */
+export type OutputMode = 'stdout' | 'files' | 'both'
 export interface TypeFields {
+  /** 正誤判定の対象（省略時は stdout） */
+  output_mode?: OutputMode
   problem_type: ProblemType
   /** エディタの初期コード（関数のひな形など） */
   template_code: string | null
@@ -149,6 +158,14 @@ export interface Submission {
   results: SubmissionResult[]
 }
 
+/** 出力ファイル1つの判定結果 */
+export interface FileCheckResult {
+  filename: string
+  status: 'ok' | 'wrong' | 'missing' | 'too_large' | 'invalid'
+  expected: string
+  actual: string
+}
+
 export interface SampleCaseRunResult {
   order_index: number
   input: string
@@ -156,6 +173,7 @@ export interface SampleCaseRunResult {
   actual_output: string
   status: string
   time_ms: number
+  files?: FileCheckResult[]
 }
 
 /** コード解析で検出された宣言（変数・配列・ポインタ） */

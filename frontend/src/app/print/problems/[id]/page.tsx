@@ -29,6 +29,18 @@ function ProblemPrintView({ problem }: { problem: Problem }) {
         <MarkdownRenderer content={problem.description} />
       </section>
 
+      {(problem.output_mode === 'files' || problem.output_mode === 'both') && (
+        <section className="mb-6">
+          <h2 className="text-lg font-semibold border-b pb-1 mb-3">ファイルへの出力</h2>
+          <p className="text-sm">
+            {problem.output_mode === 'files'
+              ? '標準出力ではなく、プログラムが書き出したファイルの名前と内容で採点されます。'
+              : '標準出力と、プログラムが書き出したファイルの名前と内容の両方で採点されます。'}
+            ファイル名は問題文の指定どおりにしてください。
+          </p>
+        </section>
+      )}
+
       {problem.problem_type === 'function' && (
         <section className="mb-6">
           <h2 className="text-lg font-semibold border-b pb-1 mb-3">関数定義型の問題</h2>
@@ -92,7 +104,7 @@ function ProblemPrintView({ problem }: { problem: Problem }) {
                     <p className="text-xs text-gray-500 mb-1">添付ファイル</p>
                     {sc.files.map(f => (
                       <div key={f.id} className="mb-1">
-                        <p className="text-xs font-mono text-gray-600">{f.filename}</p>
+                        <p className="text-xs font-mono text-gray-600">{f.filename}{f.role === 'output' ? '（プログラムが書き出すファイル）' : ''}</p>
                         <pre className="border rounded p-2 text-xs font-mono whitespace-pre-wrap">{f.content}</pre>
                       </div>
                     ))}

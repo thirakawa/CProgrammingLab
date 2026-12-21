@@ -17,6 +17,7 @@ function buildExportPayload(p: Problem) {
     template_code: p.template_code ?? null,
     harness_code: p.harness_code ?? null,
     harness_public: p.harness_public ?? false,
+    output_mode: p.output_mode ?? 'stdout',
     constraints: {
       max_vars: p.max_vars ?? null,
       max_arrays: p.max_arrays ?? null,
@@ -36,14 +37,14 @@ function buildExportPayload(p: Problem) {
       .map(c => ({
         input: c.input,
         expected_output: c.expected_output,
-        files: (c.files ?? []).map(f => ({ filename: f.filename, content: f.content })),
+        files: (c.files ?? []).map(f => ({ filename: f.filename, content: f.content, role: f.role ?? 'input' })),
       })),
     test_cases: (p.test_cases ?? [])
       .sort((a, b) => a.order_index - b.order_index)
       .map(c => ({
         input: c.input,
         expected_output: c.expected_output,
-        files: (c.files ?? []).map(f => ({ filename: f.filename, content: f.content })),
+        files: (c.files ?? []).map(f => ({ filename: f.filename, content: f.content, role: f.role ?? 'input' })),
       })),
   }
 }

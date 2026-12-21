@@ -75,7 +75,7 @@ CProgrammingLab/
 │   │       ├── submissions.py  # 提出・採点・サンプル実行・満点後の再提出ブロック
 │   │       ├── results.py      # 採点結果一覧・CSV（全履歴/最新のみ）・コード閲覧・ZIP
 │   │       └── classes.py      # クラス・学生管理
-│   ├── tests/                  # 単体テスト（pytest不要: `docker exec -w /app cprogramlab-backend python -m tests.test_code_analyzer` / `tests.test_harness`）
+│   ├── tests/                  # 単体テスト（pytest不要: `docker exec -w /app cprogramlab-backend python -m tests.test_code_analyzer` / `tests.test_harness` / `tests.test_output_files`）
 │   ├── scripts/                # 運用スクリプト（compare_constraint_counts.py: 旧/新カウント方式の比較。DBは読み取り専用）
 │   └── Dockerfile
 ├── judge/                      # ジャッジ用 Docker イメージ
@@ -119,7 +119,9 @@ CProgrammingLab/
     - **free の呼び出し必須（`require_free`）**：真の問題では、`malloc` / `calloc` / `realloc` を呼んでいるのに `free` の呼び出しが1つも無いコードを違反とする（−40点）。`constraint_mode` に従い、`deduct` なら減点、`reject` なら下限不足と同様に提出拒否（422）。確保が無いコードは違反にならない。呼び出しの有無だけを静的に見る（確保と解放の個数・経路・実行時のリークは判定しない）。確保・解放の呼び出し数は `code_analyzer.py` の `alloc_lines` / `free_lines`（`p.free` / `p->free` のようなメンバ名は除く）
     - 数え方は `code_analyzer.py` に集約（トークン化→宣言パース）。for文内のループ変数・グローバル変数・struct/typedef型の変数・const/static/register付きを数える。関数の仮引数・構造体メンバ・関数プロトタイプ・typedef・extern・`&x`は数えない。`int *a[3]` は配列とポインタの両方、`int **p` はポインタ1個。`int (*p)[3]` や関数ポインタ（括弧つき宣言子）は対象外（一覧には「対象外」として表示）
   - **PDF出力**：問題管理一覧の「PDF」から印刷用ページ（`/print/problems/[id]`）を開き、問題文・コード制約・サンプルケースをPDF化できる
-  - **ファイル添付（ファイルI/O問題）**：テストケース・サンプルケースごとに `.txt` / `.csv` ファイルを複数添付可能（ファイル名は `^[A-Za-z0-9_][A-Za-z0-9_\-.]*\.(txt|csv)$` のみ許可、1ファイル最大256KB・1ケース最大5ファイル）。ジャッジ実行前にソース・実行ファイルと同じディレクトリに配置され、プログラムが `fopen` 等で読み込める。判定は標準出力の比較のみ（従来通り）。添付ファイルなしの問題は標準入出力のみで動作し完全後方互換
+  - **ファイル添付（ファイルI/O問題）**：テストケース・サンプルケースごとに `.txt` / `.csv` ファイルを複数添付可能（ファイル名は `^[A-Za-z0-9_][A-Za-z0-9_\-.]*\.(txt|csv)$` のみ許可、1ファイル最大256KB・1ケース最大5ファイル）。ジャッジ実行前にソース・実行ファイルと同じディレクトリに配置され、プログラムが `fopen` 等で読み込める。添付ファイルなしの問題は標準入出力のみで動作し完全後方互換
+  - **出力ファイルの判定**：添付ファイルには用途 `role` がある（`input`＝実行前に配置する入力ファイル／`output`＝プログラムが書き出すべきファイルの期待内容。既定は `input`）。問題ごとの `output_mode`（`stdout`＝標準出力のみ・既定／`files`＝出力ファイルのみ／`both`＝両方一致で正解）で判定対象を選ぶ。`output` のファイルは**実行前には配置しない**（学生コードから読めないように）。実行後に同名のファイルを読み、前後の空白・改行を無視して比較する（`judge.py` の `_check_output_files` / `_run_case`）。ファイル名は問題文（または標準入力）で固定する前提で、名前違い・未作成は不正解。1ケース内でファイル名の重複は不可
+  - 出力ファイルの安全対策：学生コードは作業ディレクトリに書き込めるため、読み取りはシンボリックリンク・通常ファイル以外・256KB超を拒否し `O_NOFOLLOW` で開く。書き出しは `ulimit -f`（1ファイル256KB。超過は SIGXFSZ で実行時エラー）で制限。非公開テストケースの結果には、どのファイルがどう違うか（未作成・内容違い等）だけを返し、期待内容は返さない。サンプル実行・動作確認では期待内容と実際の内容を並べて表示する。`files` / `both` で期待ファイルが未登録のケースは不正解（設定漏れで誤って満点にしないため）。問題編集画面に警告を出す
   - **問題の種類（`problem_type`）**：`program`（既定。学生が `main` を含むプログラム全体を書く）と `function`（**関数定義型**。学生は指定された関数だけを書き、教員が用意した非公開の `main`＝**ハーネス**が呼び出す）
     - `function` では教員が **ハーネス（`harness_code`、`main` 必須・非公開）** と **初期コード（`template_code`、関数の雛形。学生の初期表示になる）** を登録する。ハーネスは標準入力を読んで関数を呼び、結果を標準出力に出す。期待出力は従来どおりテストケース側（DB）に持つ（ハーネスに答えを書かない）
     - 学生に返す問題データの `harness_code` は、`harness_public`（既定 false）が真のときだけ入る（`Problem.public_harness` → `ProblemForStudent`）。非公開のハーネスは教員・TAのみ閲覧可。`program` に切り替えてもハーネスは保持されるが採点には使われない（`Problem.active_harness`）
@@ -207,11 +209,11 @@ SCORE_TIME  = 30  # 時間点（開始から3分ごとに1点減点、90分で0�
 | テーブル | 主なカラム | 備考 |
 |---|---|---|
 | `users` | id, username, hashed_password, role, is_superadmin | role: teacher / ta / student |
-| `problems` | id, title, description, max_vars, max_arrays, max_pointers, max_loops, max_ifs, min_vars, min_arrays, min_pointers, min_loops, min_ifs, constraint_mode, require_free, problem_type, template_code, harness_code, harness_public | max_*/min_* は NULL = 制約なし。constraint_mode は `deduct`/`reject`（既定 deduct）。problem_type は `program`（既定）/`function`、template_code・harness_code は関数定義型用（NULL可）。カラムは起動時の `_migrate()` で自動追加 |
+| `problems` | id, title, description, max_vars, max_arrays, max_pointers, max_loops, max_ifs, min_vars, min_arrays, min_pointers, min_loops, min_ifs, constraint_mode, require_free, problem_type, template_code, harness_code, harness_public, output_mode | max_*/min_* は NULL = 制約なし。constraint_mode は `deduct`/`reject`（既定 deduct）。problem_type は `program`（既定）/`function`、template_code・harness_code は関数定義型用（NULL可）。カラムは起動時の `_migrate()` で自動追加 |
 | `test_cases` | id, problem_id, input, expected_output, order_index | 非公開 |
-| `test_case_files` | id, test_case_id, filename, content | テストケースの添付ファイル（.txt/.csv） |
+| `test_case_files` | id, test_case_id, filename, content, role | テストケースの添付ファイル（.txt/.csv）。role: input / output |
 | `sample_cases` | id, problem_id, input, expected_output, order_index | 学生に公開 |
-| `sample_case_files` | id, sample_case_id, filename, content | サンプルケースの添付ファイル（.txt/.csv） |
+| `sample_case_files` | id, sample_case_id, filename, content, role | サンプルケースの添付ファイル（.txt/.csv）。role: input / output |
 | `classes` | id, name, description | クラス情報 |
 | `class_members` | class_id, user_id | 複合主キー |
 | `assignments` | id, title, problem_id, class_id, open_at, close_at, start_deadline | 日時はUTC。start_deadline は NULL = 制限なし。idは`sqlite_autoincrement`によりID再利用を禁止（削除済み課題のAssignmentStart/Submissionが別課題に紛れ込む事故を防止） |
@@ -231,6 +233,7 @@ SCORE_TIME  = 30  # 時間点（開始から3分ごとに1点減点、90分で0�
   "template_code": null,
   "harness_code": null,
   "harness_public": false,
+  "output_mode": "stdout",
   "constraints": {
     "max_vars": null,
     "max_arrays": null,
@@ -249,7 +252,10 @@ SCORE_TIME  = 30  # 時間点（開始から3分ごとに1点減点、90分で0�
     {
       "input": "入力例",
       "expected_output": "出力例",
-      "files": [{ "filename": "data.csv", "content": "1,2,3\n" }]
+      "files": [
+        { "filename": "data.csv", "content": "1,2,3\n", "role": "input" },
+        { "filename": "result.txt", "content": "6\n", "role": "output" }
+      ]
     }
   ],
   "test_cases": [
@@ -258,4 +264,4 @@ SCORE_TIME  = 30  # 時間点（開始から3分ごとに1点減点、90分で0�
 }
 ```
 
-`files` は省略可（省略時は添付ファイルなし＝標準入出力のみの問題）。`constraints` の `min_*` / `constraint_mode` / `require_free` も省略可（旧形式のファイル＝下限なし・減点モードとして取り込まれる）。`problem_type` / `template_code` / `harness_code` / `harness_public` も省略可（省略時は `program`）。`problem_type` が `function` の場合は `harness_code`（`main` を含む）が必須。
+`files` は省略可（省略時は添付ファイルなし＝標準入出力のみの問題）。`files[].role`（`input` / `output`）と `output_mode`（`stdout` / `files` / `both`）も省略可（省略時は `input` / `stdout`＝従来どおり）。`constraints` の `min_*` / `constraint_mode` / `require_free` も省略可（旧形式のファイル＝下限なし・減点モードとして取り込まれる）。`problem_type` / `template_code` / `harness_code` / `harness_public` も省略可（省略時は `program`）。`problem_type` が `function` の場合は `harness_code`（`main` を含む）が必須。

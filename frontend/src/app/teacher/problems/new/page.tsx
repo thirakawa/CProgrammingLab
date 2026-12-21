@@ -139,7 +139,8 @@ export default function NewProblemPage() {
                       onChange={(e) => updateTc(i, 'expected_output', e.target.value)}
                       rows={3}
                       className="w-full border rounded px-2 py-1.5 text-sm font-mono"
-                      required
+                      required={typeForm.output_mode !== 'files'}
+                      placeholder={typeForm.output_mode === 'files' ? '（標準出力は判定しないため空欄で可）' : ''}
                     />
                   </div>
                 </div>

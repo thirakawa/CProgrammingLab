@@ -5,7 +5,7 @@ import { useParams, useRouter } from 'next/navigation'
 import { apiGetProblem, type Problem, type CaseFile } from '@/lib/api'
 import MarkdownRenderer from '@/components/MarkdownRenderer'
 import { CONSTRAINT_ITEMS, formatRange } from '@/lib/constraints'
-import { PROBLEM_TYPE_LABEL } from '@/lib/problemType'
+import { OUTPUT_MODE_LABEL, PROBLEM_TYPE_LABEL } from '@/lib/problemType'
 
 function CaseListReadOnly({
   title,
@@ -44,8 +44,8 @@ function CaseListReadOnly({
                   <div className="space-y-2">
                     {c.files.map(f => (
                       <div key={f.id}>
-                        <span className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded font-mono">
-                          {f.filename}
+                        <span className={`text-xs px-2 py-0.5 rounded font-mono ${f.role === 'output' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}`}>
+                          {f.filename}{f.role === 'output' ? '（期待する出力）' : ''}
                         </span>
                         <pre className="text-xs bg-gray-50 rounded p-2 font-mono whitespace-pre-wrap mt-1">{f.content}</pre>
                       </div>
@@ -99,6 +99,11 @@ export default function TaProblemDetailPage() {
         <div>
           <p className="text-sm font-medium mb-1">問題タイプ</p>
           <p className="text-sm">{PROBLEM_TYPE_LABEL[problem.problem_type ?? 'program']}</p>
+        </div>
+
+        <div>
+          <p className="text-sm font-medium mb-1">正誤判定の対象</p>
+          <p className="text-sm">{OUTPUT_MODE_LABEL[problem.output_mode ?? 'stdout']}</p>
         </div>
 
         {problem.template_code && (

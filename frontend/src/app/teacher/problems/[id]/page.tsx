@@ -6,7 +6,7 @@ import {
   apiGetProblem, apiUpdateProblem,
   apiAddTestCase, apiDeleteTestCase,
   apiAddSampleCase, apiDeleteSampleCase,
-  type Problem, type TestCase, type SampleCase, type CaseFile,
+  type Problem, type TestCase, type SampleCase, type CaseFile, type CaseFileDraft, type OutputMode,
 } from '@/lib/api'
 import MarkdownRenderer from '@/components/MarkdownRenderer'
 import CaseFileEditor from '@/components/CaseFileEditor'
@@ -21,7 +21,7 @@ import {
   emptyTypeForm, typeFormFromProblem, typeFormToPayload, validateTypeForm, type TypeForm,
 } from '@/lib/problemType'
 
-type CaseForm = { input: string; expected_output: string; files: { filename: string; content: string }[] }
+type CaseForm = { input: string; expected_output: string; files: CaseFileDraft[] }
 
 function CaseList({
   title,
@@ -32,6 +32,7 @@ function CaseList({
   form,
   setForm,
   error,
+  outputMode = 'stdout',
 }: {
   title: string
   badge?: string
@@ -41,6 +42,7 @@ function CaseList({
   form: CaseForm
   setForm: (f: CaseForm) => void
   error?: string
+  outputMode?: OutputMode
 }) {
   const [deletingId, setDeletingId] = useState<number | null>(null)
   const [localError, setLocalError] = useState('')
@@ -83,6 +85,11 @@ function CaseList({
       )}
 
       <div className="space-y-3 mb-6">
+        {outputMode !== 'stdout' && cases.some(c => !c.files.some(f => f.role === 'output')) && (
+          <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded p-2">
+            ⚠ 判定対象に出力ファイルが含まれていますが、「期待する出力ファイル」が登録されていないケースがあります（そのケースは不正解になります）。
+          </p>
+        )}
         {cases.length === 0 && (
           <p className="text-gray-400 text-sm">まだありません</p>
         )}
@@ -103,8 +110,8 @@ function CaseList({
                   <p className="text-xs text-gray-400 mb-1">添付ファイル</p>
                   <div className="flex flex-wrap gap-1.5">
                     {c.files.map(f => (
-                      <span key={f.id} className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded font-mono">
-                        {f.filename}
+                      <span key={f.id} className={`text-xs px-2 py-0.5 rounded font-mono ${f.role === 'output' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}`}>
+                        {f.filename}{f.role === 'output' ? '（期待する出力）' : ''}
                       </span>
                     ))}
                   </div>
@@ -143,7 +150,8 @@ function CaseList({
               onChange={e => setForm({ ...form, expected_output: e.target.value })}
               rows={3}
               className="w-full border rounded px-2 py-1.5 text-sm font-mono"
-              required
+              required={outputMode !== 'files'}
+              placeholder={outputMode === 'files' ? '（標準出力は判定しないため空欄で可）' : ''}
             />
           </div>
         </div>
@@ -339,6 +347,7 @@ export default function EditProblemPage() {
         onAdd={handleAddSc}
         form={newSc}
         setForm={setNewSc}
+        outputMode={typeForm.output_mode}
       />
 
       {/* テストケース */}
@@ -350,6 +359,7 @@ export default function EditProblemPage() {
         onAdd={handleAddTc}
         form={newTc}
         setForm={setNewTc}
+        outputMode={typeForm.output_mode}
       />
 
       {/* 模範解答での動作確認（保存済みのハーネス・テストケースに対して実行） */}

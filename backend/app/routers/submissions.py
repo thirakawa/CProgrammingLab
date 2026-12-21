@@ -60,6 +60,7 @@ def run_sample_cases(
             problem.sample_cases,
             spec=ConstraintSpec.from_problem(problem),
             harness=problem.active_harness,
+            output_mode=problem.output_mode,
         )
     except HarnessError:
         raise HTTPException(status_code=500, detail=_HARNESS_ERROR_MESSAGE)
@@ -76,6 +77,7 @@ def run_sample_cases(
                 actual_output=r.actual_output,
                 status=r.status,
                 time_ms=r.time_ms,
+                files=[schemas.FileCheckOut(filename=c.filename, status=c.status, expected=c.expected, actual=c.actual) for c in r.files],
             )
             for r in result.results
         ],
@@ -146,6 +148,7 @@ def submit(
             spec=ConstraintSpec.from_problem(problem),
             elapsed_seconds=actual_elapsed,
             harness=problem.active_harness,
+            output_mode=problem.output_mode,
         )
     except HarnessError:
         # 採点用プログラム側の不具合は学生の責任ではないので、提出記録を作らずに中断する

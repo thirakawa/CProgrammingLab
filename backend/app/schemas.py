@@ -53,6 +53,8 @@ MAX_CODE_LEN = 100_000          # 学生が提出するソースコードの最�
 class CaseFileCreate(BaseModel):
     filename: str
     content: str = ""
+    # input: 実行前に配置する入力ファイル / output: プログラムが書き出すべきファイルの期待内容（実行後に比較）
+    role: Literal["input", "output"] = "input"
 
     @field_validator("filename")
     @classmethod
@@ -71,10 +73,20 @@ class CaseFileCreate(BaseModel):
         return v
 
 
+def _validate_case_files(files: list) -> list:
+    """1ケース内のファイル名の重複を禁止する（入力と期待出力が同名だと、どちらを指すか決められない）"""
+    names = [f.filename for f in files]
+    dup = sorted({n for n in names if names.count(n) > 1})
+    if dup:
+        raise ValueError("同じファイル名は1つのケースに1回しか登録できません: " + ", ".join(dup))
+    return files
+
+
 class CaseFileOut(BaseModel):
     id: int
     filename: str
     content: str
+    role: str = "input"
 
     model_config = {"from_attributes": True}
 
@@ -85,6 +97,8 @@ class TestCaseCreate(BaseModel):
     expected_output: str
     order_index: int = 0
     files: list[CaseFileCreate] = Field(default_factory=list, max_length=MAX_FILES_PER_CASE)
+
+    _check_files = field_validator("files")(lambda cls, v: _validate_case_files(v))
 
 
 class TestCaseOut(BaseModel):
@@ -104,6 +118,8 @@ class SampleCaseCreate(BaseModel):
     expected_output: str
     order_index: int = 0
     files: list[CaseFileCreate] = Field(default_factory=list, max_length=MAX_FILES_PER_CASE)
+
+    _check_files = field_validator("files")(lambda cls, v: _validate_case_files(v))
 
 
 class SampleCaseOut(BaseModel):
@@ -137,6 +153,7 @@ class ProblemCreate(BaseModel):
     template_code: Optional[str] = Field(default=None, max_length=MAX_CODE_LEN)
     harness_code: Optional[str] = Field(default=None, max_length=MAX_CODE_LEN)
     harness_public: bool = False
+    output_mode: Literal["stdout", "files", "both"] = "stdout"
 
 
 class ProblemUpdate(BaseModel):
@@ -158,6 +175,7 @@ class ProblemUpdate(BaseModel):
     template_code: Optional[str] = Field(default=None, max_length=MAX_CODE_LEN)
     harness_code: Optional[str] = Field(default=None, max_length=MAX_CODE_LEN)
     harness_public: Optional[bool] = None
+    output_mode: Optional[Literal["stdout", "files", "both"]] = None
 
 
 class ProblemOut(BaseModel):
@@ -182,6 +200,7 @@ class ProblemOut(BaseModel):
     template_code: Optional[str] = None
     harness_code: Optional[str] = None
     harness_public: bool = False
+    output_mode: str = "stdout"
     test_cases: list[TestCaseOut] = []
     sample_cases: list[SampleCaseOut] = []
 
@@ -193,6 +212,8 @@ class ProblemImportCase(BaseModel):
     input: str = ""
     expected_output: str = ""
     files: list[CaseFileCreate] = Field(default_factory=list, max_length=MAX_FILES_PER_CASE)
+
+    _check_files = field_validator("files")(lambda cls, v: _validate_case_files(v))
 
 
 class ProblemImportRequest(BaseModel):
@@ -206,6 +227,7 @@ class ProblemImportRequest(BaseModel):
     template_code: Optional[str] = Field(default=None, max_length=MAX_CODE_LEN)
     harness_code: Optional[str] = Field(default=None, max_length=MAX_CODE_LEN)
     harness_public: bool = False
+    output_mode: Optional[str] = None
     sample_cases: list[ProblemImportCase] = []
     test_cases: list[ProblemImportCase] = []
 
@@ -233,6 +255,7 @@ class ProblemForStudent(BaseModel):
     require_free: bool = False
     problem_type: str = "program"
     template_code: Optional[str] = None
+    output_mode: str = "stdout"
     # ハーネスは harness_public が真の問題だけ返す（それ以外は常に None）
     harness_code: Optional[str] = Field(default=None, validation_alias="public_harness")
     sample_cases: list[SampleCaseOut] = []
@@ -353,6 +376,14 @@ class SampleRunRequest(BaseModel):
     code: str = Field(max_length=MAX_CODE_LEN)
 
 
+class FileCheckOut(BaseModel):
+    """出力ファイル1つの判定結果"""
+    filename: str
+    status: str   # ok / wrong / missing / too_large / invalid
+    expected: str
+    actual: str
+
+
 class SampleCaseRunResult(BaseModel):
     order_index: int
     input: str
@@ -360,6 +391,7 @@ class SampleCaseRunResult(BaseModel):
     actual_output: str
     status: str   # accepted / wrong_answer / compile_error / runtime_error / time_limit_exceeded
     time_ms: int
+    files: list[FileCheckOut] = []
 
 
 class SampleRunResponse(BaseModel):
