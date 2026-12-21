@@ -6,14 +6,32 @@ const INTRO = `
 
 C言語には、よく使う処理をまとめた**標準ライブラリ**が用意されています。使う関数に応じて、プログラムの先頭で対応するヘッダファイルを \`#include\` します。
 
+| ヘッダ | 主な内容 | 代表的な関数 |
+|---|---|---|
+| [\`stdio.h\`](#stdio) | 標準入出力・ファイル入出力 | \`printf\`, \`scanf\`, \`getchar\`, \`fgets\`, \`fopen\`, \`fprintf\` |
+| [\`stdlib.h\`](#stdlib) | 数値変換・乱数・メモリ確保・並べ替え | \`abs\`, \`atoi\`, \`rand\`, \`malloc\`, \`free\`, \`qsort\` |
+| [\`math.h\`](#math) | 数学関数 | \`sqrt\`, \`pow\`, \`fabs\`, \`floor\`, \`sin\`, \`log\` |
+| [\`ctype.h\`](#ctype) | 文字の判定・変換 | \`isdigit\`, \`isalpha\`, \`isspace\`, \`toupper\`, \`tolower\` |
+
 \`\`\`c
 #include <stdio.h>    // 入出力
 #include <stdlib.h>   // 数値変換・乱数・メモリ確保など
 #include <math.h>     // 数学関数
 #include <ctype.h>    // 文字の判定・変換
+
+int main(void) {
+    double x;
+    scanf("%lf", &x);
+    printf("%.3f\\n", sqrt(x));   // 平方根（math.h）
+    return 0;
+}
 \`\`\`
 
-**注意**：\`#include\` を忘れたまま関数を使うと「implicit declaration of function（暗黙の関数宣言）」の**コンパイルエラー**になる。使う関数のヘッダは必ず書くこと。
+**よくある間違い**
+
+- \`#include\` を忘れたまま関数を使うと「implicit declaration of function（暗黙の関数宣言）」の**コンパイルエラー**になる。使う関数のヘッダは必ず書くこと
+- 実数の絶対値は \`abs\` ではなく \`fabs\`（\`math.h\`）を使う
+- 円周率の定数 \`M_PI\` はこのプラットフォームの設定（\`-std=c99\`）では使えない。\`acos(-1.0)\` で求めるか自分で定義する
 `
 
 // ライブラリごとの詳細（id はページ内リンク用のアンカー）
@@ -33,7 +51,7 @@ const SECTIONS: { id: string; name: string; title: string; content: string }[] =
 | \`fgets(s, n, fp)\` | 1行（最大 \`n-1\` 文字）を読み込む | \`fgets(buf, sizeof(buf), stdin);\` |
 | \`sprintf(s, 書式, ...)\` | 画面ではなく文字列 \`s\` に書き込む | \`sprintf(buf, "%d", x);\` |
 | \`sscanf(s, 書式, ...)\` | 文字列 \`s\` から読み込む | \`sscanf("12 34", "%d %d", &a, &b);\` |
-| \`fopen\` / \`fclose\` | ファイルを開く／閉じる | [C言語リファレンス](/student/reference)の「14. ファイル入出力」を参照 |
+| \`fopen\` / \`fclose\` | ファイルを開く／閉じる | [C言語リファレンス](/student/reference)の「15. ファイル入出力」を参照 |
 | \`fprintf\` / \`fscanf\` | ファイルへの出力／ファイルからの読み込み | \`fscanf(fp, "%d", &x);\` |
 
 - \`scanf\` の戻り値は「読み込めた項目の数」。入力の終わり（EOF）では \`EOF\`（-1）を返すので、個数が決まっていない入力は次のように読める

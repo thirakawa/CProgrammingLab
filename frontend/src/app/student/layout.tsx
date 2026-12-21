@@ -41,6 +41,11 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
               </Link>
             </li>
             <li>
+              <Link href="/student/errors" className="block px-3 py-2 rounded hover:bg-green-700 text-sm">
+                エラーとコンパイル警告
+              </Link>
+            </li>
+            <li>
               <Link href="/student/account" className="block px-3 py-2 rounded hover:bg-green-700 text-sm">
                 パスワード変更
               </Link>

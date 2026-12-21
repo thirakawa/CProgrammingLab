@@ -1,9 +1,12 @@
 import MarkdownRenderer from '@/components/MarkdownRenderer'
+import HashScroller from '@/components/HashScroller'
 
 const CONTENT = `
 # C言語リファレンス
 
 課題を解く際に参考にできる、C言語の基礎知識のまとめです。詳しい文法はここに載っている範囲を超えることもあるので、わからないことがあれば教員・TAに質問してください。
+
+関連ページ：[標準ライブラリ](/student/library)（\`stdio.h\` / \`stdlib.h\` / \`math.h\` / \`ctype.h\` の関数）・[エラーとコンパイル警告](/student/errors)（エラーメッセージの読み方・減点の原因）・[ASCIIコード表](/student/ascii)
 
 ## 1. プログラムの基本構造
 
@@ -561,7 +564,143 @@ free(list);
 
 このプラットフォームのコード制約では、\`int *a = malloc(...);\` の \`a\` は**ポインタ**として数えられる（配列としては数えない）。配列の個数に制約がある問題で \`malloc\` を使うと、ポインタの個数に数えられる点に注意。
 
-## 13. ビット演算
+## 13. 連結リスト（ポインタ × 構造体）
+
+**連結リスト**は、データを入れた構造体（**ノード**）を、ポインタで数珠つなぎにしたデータ構造。各ノードは「データ」と「次のノードを指すポインタ」を持ち、最後のノードのポインタは \`NULL\`（次がない）にしておく。
+
+\`\`\`
+head
+ │
+ ▼
+┌────┬───┐    ┌────┬───┐    ┌────┬──────┐
+│ 10 │ ●─┼──▶│ 20 │ ●─┼──▶│ 30 │ NULL │
+└────┴───┘    └────┴───┘    └────┴──────┘
+ data next     data next     data next
+\`\`\`
+
+配列との違い：
+
+| | 配列 | 連結リスト |
+|---|---|---|
+| 要素の並び方 | メモリ上に連続して並ぶ | ばらばらの場所にあり、ポインタでつながる |
+| \`i\` 番目の要素 | \`a[i]\` ですぐに使える | 先頭から順にたどる必要がある |
+| 要素の追加・削除 | 後ろの要素をずらす必要がある | ポインタのつなぎ替えだけでできる |
+| 大きさ | 宣言時に決まる | 必要に応じて1つずつ増やせる |
+
+### ノードの定義
+
+構造体のメンバに、**同じ型の構造体へのポインタ**を持たせる。
+
+\`\`\`c
+struct node {
+    int data;              // このノードが持つデータ
+    struct node *next;     // 次のノードへのポインタ（最後のノードでは NULL）
+};
+\`\`\`
+
+- メンバに \`struct node\` そのもの（ポインタでないもの）は書けない。**ポインタ** \`struct node *\` なら書ける
+- \`NULL\` は \`stdio.h\` / \`stdlib.h\` / \`stddef.h\` のどれかを \`#include\` すると使える
+
+### 仕組みを確認する（ノードを手でつなぐ）
+
+\`\`\`c
+struct node a, b, c;
+a.data = 10;  a.next = &b;     // a の次は b
+b.data = 20;  b.next = &c;     // b の次は c
+c.data = 30;  c.next = NULL;   // c が最後
+
+struct node *head = &a;        // 先頭のノードを指すポインタ
+printf("%d\\n", head->data);              // 10
+printf("%d\\n", head->next->data);        // 20
+printf("%d\\n", head->next->next->data);  // 30
+\`\`\`
+
+実際のプログラムでは、ノードの個数は実行時まで決まらないことが多いので、次のように \`malloc\` で1つずつ作る。
+
+### 先頭にノードを追加する
+
+\`\`\`c
+// 値 x を持つノードを作り、リストの先頭に追加する。新しい先頭を返す
+struct node *push_front(struct node *head, int x) {
+    struct node *p = malloc(sizeof(struct node));
+    if (p == NULL) {
+        exit(1);           // 確保に失敗したら終了
+    }
+    p->data = x;
+    p->next = head;        // 新しいノードの次を、今までの先頭にする
+    return p;              // 新しいノードが先頭になる
+}
+\`\`\`
+
+\`\`\`
+追加前:  head ──▶ [20] ──▶ [30] ──▶ NULL
+追加後:  head ──▶ [10] ──▶ [20] ──▶ [30] ──▶ NULL
+                  ↑ 新しく作ったノード
+\`\`\`
+
+### リストを順にたどって表示する
+
+先頭から \`p = p->next\` で次へ進み、\`p\` が \`NULL\` になったら終わり。
+
+\`\`\`c
+void print_list(struct node *head) {
+    for (struct node *p = head; p != NULL; p = p->next) {
+        printf("%d ", p->data);
+    }
+    printf("\\n");
+}
+\`\`\`
+
+### リスト全体を解放する
+
+\`free(p)\` した後は \`p->next\` を読んではいけないので、**先に次のノードを覚えてから**解放する。
+
+\`\`\`c
+void free_list(struct node *head) {
+    struct node *p = head;
+    while (p != NULL) {
+        struct node *next = p->next;   // 次のノードを先に覚えておく
+        free(p);
+        p = next;
+    }
+}
+\`\`\`
+
+### まとめて使う例
+
+\`\`\`c
+#include <stdio.h>
+#include <stdlib.h>
+
+struct node {
+    int data;
+    struct node *next;
+};
+
+// push_front / print_list / free_list は上と同じ
+
+int main(void) {
+    struct node *head = NULL;      // 最初は空のリスト（NULL）
+
+    head = push_front(head, 30);
+    head = push_front(head, 20);
+    head = push_front(head, 10);
+
+    print_list(head);              // 10 20 30
+    free_list(head);
+    return 0;
+}
+\`\`\`
+
+### 注意点
+
+- **空のリストは \`head == NULL\`** で表す。\`head\` が \`NULL\` のときに \`head->data\` を読むと実行時エラーになるので、たどる前に \`NULL\` かどうかを確認する
+- 最後のノードの \`next\` には必ず \`NULL\` を入れる。入れ忘れると、どこまでたどっても終わらない・不正な場所を読む原因になる
+- 先頭を指すポインタ（\`head\`）をうっかり書き換えると、リストの最初の場所がわからなくなる。たどるときは \`head\` とは別のポインタ（\`p\`）を使う
+- \`malloc\` で作ったノードは、使い終わったら \`free\` する（「12. 動的メモリ確保」も参照）
+- 図を描いて、ポインタがどこを指しているかを確かめながら書くと間違いが減る
+
+## 14. ビット演算
 
 整数を2進数のビット列として直接操作する演算子。
 
@@ -582,9 +721,9 @@ printf("%d\\n", a | b);   // 7  (0111)
 printf("%d\\n", a << 1);  // 10 (1010、5を2倍)
 \`\`\`
 
-## 14. ファイル入出力（ファイルI/O）
+## 15. ファイル入出力（ファイルI/O）
 
-標準入出力（printf/scanf）だけでなく、**ファイルを読み込んで処理する問題**もあります。このプラットフォームでは、そのような問題の場合、実行時に \`.txt\` や \`.csv\` といったデータファイルがプログラムと同じディレクトリに自動的に用意されます（ファイル名は問題文に記載されています）。そのファイルを \`fopen\` で開いて読み込み、結果を通常どおり \`printf\` で標準出力に出す、という形式です。
+標準入出力（printf/scanf）だけでなく、**ファイルを読み書きする問題**もあります。このプラットフォームでは、ファイルを読み込む問題の場合、実行時に \`.txt\` や \`.csv\` といったデータファイルがプログラムと同じディレクトリに自動的に用意されます（ファイル名は問題文に記載されています）。そのファイルを \`fopen\` で開いて読み込み、結果を通常どおり \`printf\` で標準出力に出す、という形式です。ファイルへの書き出しもできますが、採点されるのは標準出力だけです（後述）。
 
 ### ファイルを開く・閉じる
 
@@ -632,64 +771,111 @@ fclose(fp);
 
 - \`fgets\` は1行分を文字列として読み込む。読み込んだ文字列の末尾に改行文字 \`\\n\` が含まれる点に注意
 
-## 15. 標準ライブラリ関数
-
-C言語には、よく使う処理をまとめた**標準ライブラリ**が用意されている。使う関数に応じて、プログラムの先頭で対応するヘッダファイルを \`#include\` する。
-
-| ヘッダ | 主な内容 | 代表的な関数 |
-|---|---|---|
-| [\`stdio.h\`](/student/library#stdio) | 標準入出力・ファイル入出力 | \`printf\`, \`scanf\`, \`getchar\`, \`fgets\`, \`fopen\` |
-| [\`stdlib.h\`](/student/library#stdlib) | 数値変換・乱数・メモリ確保・並べ替え | \`abs\`, \`atoi\`, \`rand\`, \`malloc\`, \`free\`, \`qsort\` |
-| [\`math.h\`](/student/library#math) | 数学関数 | \`sqrt\`, \`pow\`, \`fabs\`, \`floor\`, \`sin\`, \`log\` |
-| [\`ctype.h\`](/student/library#ctype) | 文字の判定・変換 | \`isdigit\`, \`isalpha\`, \`isspace\`, \`toupper\`, \`tolower\` |
+### ファイルに書き出す（fprintf）
 
 \`\`\`c
-#include <stdio.h>
-#include <math.h>
-
-int main(void) {
-    double x;
-    scanf("%lf", &x);
-    printf("%.3f\\n", sqrt(x));   // 平方根（math.h）
-    return 0;
+FILE *fp = fopen("result.txt", "w");   // "w" = 書き込みモード
+if (fp == NULL) {
+    printf("ファイルを開けませんでした\\n");
+    return 1;
 }
+for (int i = 1; i <= 3; i++) {
+    fprintf(fp, "%d,%d\\n", i, i * i);   // 「1,1」「2,4」「3,9」の3行を書き出す
+}
+fclose(fp);
 \`\`\`
 
-- \`#include\` を忘れたまま関数を使うと「implicit declaration of function（暗黙の関数宣言）」の**コンパイルエラー**になる。使う関数のヘッダは必ず書くこと
-- 実数の絶対値は \`abs\` ではなく \`fabs\`（\`math.h\`）を使う
-- 円周率の定数 \`M_PI\` はこのプラットフォームの設定（\`-std=c99\`）では使えない。\`acos(-1.0)\` で求めるか自分で定義する
+- \`fprintf\` は \`printf\` のファイル版。第1引数に \`FILE *\` を渡す点だけが違い、書式指定子は \`printf\` と同じ
+- \`"w"\` で開くと、ファイルがなければ新しく作られ、**すでにあれば中身が消えて空になってから**書き込まれる。読み込み用に用意されたファイルを \`"w"\` で開くと、中身が消えてしまうので注意
+- 改行は自動では入らない。行の終わりには \`\\n\` を書く
 
-各関数の使い方・例・注意点は **[標準ライブラリのページ](/student/library)** にまとめています。
+### 1行・1文字ずつ書き出す（fputs / fputc）
 
-## 16. コンパイル警告と減点について
+\`\`\`c
+FILE *fp = fopen("memo.txt", "w");
+fputs("Hello\\n", fp);   // 文字列をそのまま書く（puts と違い、改行は自動でつかない）
+fputc('A', fp);         // 1文字書く
+fputc('\\n', fp);
+fclose(fp);
+\`\`\`
 
-このプラットフォームでは、**コンパイル時に警告（warning）が出ると減点されます**（詳しくは[採点基準ページ](/student/rubric)を参照）。代表的な警告の原因：
+### 追記する（"a" モード）
 
-- \`printf\` / \`scanf\` のフォーマット指定子と変数の型が一致していない（例：\`double\`型に\`%d\`を使う）
-- 使っていない変数を宣言したままにしている
-- 値を返すはずの関数で \`return\` を書き忘れている
-- 比較のつもりで \`=\`（代入）を書いてしまっている
+\`\`\`c
+FILE *fp = fopen("log.txt", "a");   // "a" = 追記モード
+fprintf(fp, "4,16\\n");              // 既存の内容の後ろに書き足される
+fclose(fp);
+\`\`\`
 
-提出前に、サンプル実行や手元の環境で警告が出ていないか確認する習慣をつけると安心です。
+- \`"a"\` で開くと、既存の内容は残したまま**ファイルの末尾に**書き足す。ファイルがなければ新しく作られる
 
-## 17. よくあるエラーと対処法
+### 書き出したファイルを読み直す
 
-| 症状 | よくある原因 |
-|---|---|
-| コンパイルエラー（CE） | セミコロン忘れ、\`{ }\` の対応が取れていない、変数名のスペルミス、\`#include\` やプロトタイプ宣言の書き忘れ |
-| 実行時エラー | 配列の範囲外アクセス、0での割り算 |
-| 不正解（WA） | 出力フォーマットのずれ（余分な空白・改行、改行の有無） |
-| 無限ループでタイムアウト | \`while\` の中で条件に関わる変数を更新し忘れている |
+**このプラットフォームの採点は標準出力（\`printf\` の出力）だけを比較する**。ファイルに書き出しただけでは採点の対象にならないので、ファイルへの書き出しを扱う問題では、問題文の指示に従って結果を \`printf\` でも出力する。書いた内容を確認したいときは、いったん \`fclose\` してから \`"r"\` で開き直して読む。
 
-出力が期待値と少しでも違う（余分な空白や改行を含む）と不正解として判定されるので、問題文の「期待される出力値」をよく確認してください。
+\`\`\`c
+FILE *fp = fopen("result.txt", "w");
+fprintf(fp, "%d\\n", 42);
+fclose(fp);                          // 書き込みを確定させるため、先に閉じる
+
+fp = fopen("result.txt", "r");       // 読み込みモードで開き直す
+int x;
+fscanf(fp, "%d", &x);
+fclose(fp);
+printf("%d\\n", x);                  // 42
+\`\`\`
+
+- 書き込みは \`fclose\` するまでファイルに反映されないことがある。読み直す前に必ず閉じる
+- 採点では、テストケースごとに作業ディレクトリが整理される。前のテストケースで書き出したファイルは、次のテストケースでは残っていない
+
+### ファイルのモードのまとめ
+
+| モード | 意味 | ファイルがないとき | ファイルがあるとき |
+|---|---|---|---|
+| \`"r"\` | 読み込み | 失敗（\`NULL\` が返る） | 先頭から読む |
+| \`"w"\` | 書き込み | 新しく作る | **中身を消して**先頭から書く |
+| \`"a"\` | 追記 | 新しく作る | 末尾に書き足す |
 `
+
+// CONTENT を「## 」の見出しごとに分割する（先頭は冒頭の説明）。
+// 各節に id を付けて、目次からのページ内リンクと「ページの先頭へ」リンクを置くため
+const [INTRO, ...SECTION_SOURCES] = CONTENT.split(/\n(?=## )/)
+const SECTIONS = SECTION_SOURCES.map((src, i) => {
+  const newline = src.indexOf('\n')
+  const title = src.slice(3, newline).trim()   // 「## 」を除いた見出し
+  return { id: `sec${i + 1}`, title, content: src.slice(newline + 1) }
+})
 
 export default function ReferencePage() {
   return (
     <div className="max-w-3xl">
       <div className="bg-white rounded-lg shadow p-8">
-        <MarkdownRenderer content={CONTENT} />
+        <MarkdownRenderer content={INTRO} />
+
+        {/* 目次 */}
+        <nav className="my-4 flex flex-wrap gap-2">
+          {SECTIONS.map((s) => (
+            <a
+              key={s.id}
+              href={`#${s.id}`}
+              className="px-3 py-1 rounded border border-green-700 text-green-800 text-sm hover:bg-green-50"
+            >
+              {s.title}
+            </a>
+          ))}
+        </nav>
+
+        {SECTIONS.map((s) => (
+          <section key={s.id} id={s.id} className="scroll-mt-4 border-t border-gray-200 pt-4 mt-6">
+            <h2 className="text-lg font-bold mb-2">{s.title}</h2>
+            <MarkdownRenderer content={s.content} />
+            <p className="text-right mt-2">
+              <a href="#" className="text-xs text-blue-600 underline">ページの先頭へ</a>
+            </p>
+          </section>
+        ))}
       </div>
+      <HashScroller />
     </div>
   )
 }
